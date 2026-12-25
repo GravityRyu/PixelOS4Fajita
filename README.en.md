@@ -8,13 +8,14 @@ This unofficial patch set brings PixelOS 17.2 (Android 17 QPR2) to the OnePlus 6
 
 ## Choosing a patch
 
+The full patch in this guide keeps the **PixelOS defaults for HTTP/HTTPS connectivity checks (204) and NTP time sync**. The Chinese guide uses a different full patch. Choose one when you build the ROM. Changing the phone’s language won’t switch servers.
+
 | Your source tree | Patch |
 | --- | --- |
-| Clean checkout at the revisions listed under “Source revisions and build instructions” | [PixelOS4Fajita.patch](PixelOS4Fajita.patch) (full patch) |
+| Clean checkout at the revisions listed under “Source revisions and build instructions” | [PixelOS4Fajita-default-network.patch](PixelOS4Fajita-default-network.patch) (full patch) |
 | Already includes the camera fix and 16 KiB EROFS compression clusters, but needs the new partition sizes | [27-fajita-3584.patch](patches/27-fajita-3584.patch) |
-| Uses the same device tree and only needs the network defaults | [28-fajita-network.patch](patches/28-fajita-network.patch) |
 
-Patches 27 and 28 work independently. The full patch includes both, so apply each change only once. Don’t combine these patches with earlier changes that trimmed GMS, moved apps to vendor, or temporarily overrode the partition sizes.
+The full patch includes patch 27. Skip patch 28 to keep the PixelOS network defaults. Don’t combine these patches with earlier changes that trimmed GMS, moved apps to vendor, or temporarily overrode the partition sizes.
 
 ## Measured partition sizes
 
@@ -42,7 +43,7 @@ fastboot getvar partition-size:userdata
 - **Boot and camera**  If an older kernel returns `INVALID_OPERATION` when CameraService registers for Binder freeze notifications, CameraService keeps the listener and its death notifications. It still returns other errors as usual. The patch also covers sensors, screen-off fingerprint unlock, Doze, and device configuration.
 - **System image**  The system partition uses EROFS with 4 KiB blocks, 16 KiB compression clusters, and LZ4HC at level 9. The last FullGMS filesystem occupied 2,863,939,584 bytes. After reserving space for AVB, the build limit was 3,698,716,672 bytes, leaving about 796 MiB for the image to grow. Available user storage depends on the formatted capacity of the phone.
 - **Google apps**  The build uses the PixelOS GMS modules. Gmail, Maps, Photos, and Calendar all live in `/system/product/app`, outside vendor and userdata. This repository doesn’t distribute APKs or proprietary binaries.
-- **Networking**  Two static resource overlays in product set the network defaults. Both HTTP and HTTPS connectivity checks use Huawei’s `connectivitycheck.platform.hicloud.com/generate_204` endpoint. NTP uses `ntp://ntp.ntsc.ac.cn` from China’s National Time Service Center. Existing system settings can override these defaults.
+- **Networking**  PixelOS supplies the HTTP and HTTPS connectivity check URLs and the NTP servers. The patch leaves them unchanged. Settings you’ve already changed on the phone can still override those defaults.
 
 ## Source revisions and build instructions
 
@@ -59,8 +60,8 @@ The patches target the `seventeen-qpr2` branch of [PixelOS android_manifest](htt
 After syncing, go to the root of the Android source tree. The example assumes that the source tree and the patch repository share a parent directory. Make sure all five projects have clean working trees before running these commands. If the check fails, stop and compare your revisions with the table above.
 
 ```sh
-git apply --check ../PixelOS4Fajita/PixelOS4Fajita.patch &&
-git apply ../PixelOS4Fajita/PixelOS4Fajita.patch
+git apply --check ../PixelOS4Fajita/PixelOS4Fajita-default-network.patch &&
+git apply ../PixelOS4Fajita/PixelOS4Fajita-default-network.patch
 ```
 
 Once the patch applies, check the build target and partition sizes in the same Bash session. The expected sizes for system, userdata, and vendor are `3758096384`, `116594028544`, and `1073741824` bytes, respectively.
@@ -73,18 +74,18 @@ _get_build_var_cached BOARD_USERDATAIMAGE_PARTITION_SIZE
 _get_build_var_cached BOARD_VENDORIMAGE_PARTITION_SIZE
 ```
 
-If the values match your device, build the package with `m -j4 updatepackage`. To undo the full patch, run `git apply -R --check ../PixelOS4Fajita/PixelOS4Fajita.patch` first. If the check passes, run it again without `--check`. Reverting the patch leaves the physical partition layout unchanged.
+If the values match your device, build the package with `m -j4 updatepackage`. To undo the full patch, run `git apply -R --check ../PixelOS4Fajita/PixelOS4Fajita-default-network.patch` first. If the check passes, run it again without `--check`. Reverting the patch leaves the physical partition layout unchanged.
 
 ## Test results
 
 | Check | Result | Details |
 | --- | --- | --- |
 | Slot A boot | Passed | The previous image for the expanded layout booted into a stable setup wizard |
-| Connectivity and time sync | Passed | With the settings applied manually on the phone, both HTTP and HTTPS returned 204 and the phone synced with the National Time Service Center |
-| Source and build configuration | Passed | All 16 patches replayed successfully. Applying the full patch to a clean checkout reproduced the contents and permissions of all 43 paths in the working tree. The configured partition sizes matched the measurements |
-| Network defaults | Passed | Both static overlays compiled with AAPT2 and passed the target resource checks |
+| Partition sizes | Passed | The build configuration matched the measured system, userdata, and vendor sizes |
+| Patch contents | Passed | The patch applied and reverted cleanly in a test tree. Adding patch 28 reproduced the Chinese version across all 43 paths, including file permissions |
+| PixelOS network defaults | Passed | The patch adds no overlays for connectivity checks or NTP |
 
-The latest changes haven’t yet been built and tested together on the phone.
+The build with the default network settings hasn’t yet been tested on the phone.
 
 This development build is for devices with an unlocked bootloader. The existing vbmeta configuration disables AVB verification and hashtree verification. Keep the bootloader unlocked while running this build. The original firmware version is unconfirmed.
 

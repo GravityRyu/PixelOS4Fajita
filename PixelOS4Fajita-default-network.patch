@@ -1,0 +1,1825 @@
+diff --git a/device/oneplus/fajita/AndroidProducts.mk b/device/oneplus/fajita/AndroidProducts.mk
+index 6ad19bf4c54d8aedd7a709613f3d2386567b0c83..0e9c1701cb88dec1a6a5561a40d114eb2edd4a39 100644
+--- a/device/oneplus/fajita/AndroidProducts.mk
++++ b/device/oneplus/fajita/AndroidProducts.mk
+@@ -15,4 +15,4 @@
+ #
+ 
+ PRODUCT_MAKEFILES := \
+-    $(LOCAL_DIR)/lineage_fajita.mk
++    $(LOCAL_DIR)/custom_fajita.mk
+diff --git a/device/oneplus/fajita/BoardConfig.mk b/device/oneplus/fajita/BoardConfig.mk
+index f235e430b7424d43cb989653aecec1152f04a4b8..ee99126202314cd182132731091b1b45d646e46a 100644
+--- a/device/oneplus/fajita/BoardConfig.mk
++++ b/device/oneplus/fajita/BoardConfig.mk
+@@ -27,3 +27,14 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/vendor.prop
+ 
+ # inherit from the proprietary version
+ include vendor/oneplus/fajita/BoardConfigVendor.mk
++
++# Static A/B. Keep the original AVB settings.
++BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
++BOARD_SYSTEMIMAGE_EROFS_COMPRESSOR := lz4hc,9
++BOARD_SYSTEMIMAGE_EROFS_PCLUSTER_SIZE := 16384
++BOARD_SYSTEMIMAGE_EROFS_BLOCKSIZE := 4096
++
++# Verified on the OnePlus 6T A6013 with 3584 MiB per system slot.
++# Incompatible with the stock layout. These overrides do not resize partitions.
++BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3758096384
++BOARD_USERDATAIMAGE_PARTITION_SIZE := 116594028544
+diff --git a/device/oneplus/fajita/custom_fajita.mk b/device/oneplus/fajita/custom_fajita.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e9bbb7a7021b6a14eb43724e2d31adb7cd99851
+--- /dev/null
++++ b/device/oneplus/fajita/custom_fajita.mk
+@@ -0,0 +1,45 @@
++#
++# Copyright (C) 2018 The LineageOS Project
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#      http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++#
++
++# Inherit from those products. Most specific first.
++$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
++TARGET_SUPPORTS_OMX_SERVICE := false
++$(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
++
++# Inherit from fajita device
++$(call inherit-product, device/oneplus/fajita/device.mk)
++
++# Inherit PixelOS phone configuration.
++TARGET_PROVIDES_FACE_UNLOCK_HAL := true
++$(call inherit-product, vendor/custom/config/common_full_phone.mk)
++
++# Use compact vector emoji and flag fonts on fajita.
++$(call soong_config_set,emoji_fonts,emoji_font_type,COLRv1)
++$(call soong_config_set,emoji_fonts,emoji_font_flag_type,2d)
++
++PRODUCT_NAME := custom_fajita
++PRODUCT_DEVICE := fajita
++PRODUCT_MANUFACTURER := OnePlus
++PRODUCT_BRAND := OnePlus
++PRODUCT_MODEL := ONEPLUS A6013
++
++PRODUCT_GMS_CLIENTID_BASE := android-oneplus
++
++PRODUCT_BUILD_PROP_OVERRIDES += \
++    DeviceName=OnePlus6T \
++    DeviceProduct=OnePlus6T \
++    SystemDevice=OnePlus6T \
++    SystemName=OnePlus6T
+diff --git a/device/oneplus/fajita/device.mk b/device/oneplus/fajita/device.mk
+index 280cd07aa20074620c4b8c11e75f786fd3c50f1e..7f823d5a55afbf85aefb6bf8826606ad71f363e5 100644
+--- a/device/oneplus/fajita/device.mk
++++ b/device/oneplus/fajita/device.mk
+@@ -58,6 +58,10 @@ $(call soong_config_set,surfaceflinger,udfps_lib,//hardware/oneplus:libudfps_ext
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+ 
++# Sensors
++PRODUCT_PACKAGES += \
++    sensors.oneplus
++
+ # Inherit from oneplus sdm845-common
+ $(call inherit-product, device/oneplus/sdm845-common/common.mk)
+ 
+diff --git a/device/oneplus/fajita/overlay/FrameworksResTarget/res/values/config.xml b/device/oneplus/fajita/overlay/FrameworksResTarget/res/values/config.xml
+index 333b6bd021b756946762acd00afed47d3461b8dc..641f8ebbe09c36fc73282006b80e9579fe321d29 100644
+--- a/device/oneplus/fajita/overlay/FrameworksResTarget/res/values/config.xml
++++ b/device/oneplus/fajita/overlay/FrameworksResTarget/res/values/config.xml
+@@ -411,4 +411,14 @@
+         <item>2053</item> <!-- <item>sensorLocationY</item> -->
+         <item>87</item>   <!-- <item>sensorRadius</item> -->
+     </integer-array>
++
++    <!-- Type of the udfps long press sensor. Empty if long press is not supported. -->
++    <string name="config_dozeUdfpsLongPressSensorType" translatable="false">org.lineageos.sensor.udfps</string>
++
++    <!-- Whether to enable fp unlock when screen turns off on udfps devices -->
++    <bool name="config_screen_off_udfps_enabled">true</bool>
++
++    <!-- Default value for fp screen off unlock toggle, it only works for the devices that support
++         fp screen off unlock-->
++    <bool name="config_screen_off_udfps_default_on">false</bool>
+ </resources>
+diff --git a/device/oneplus/fajita/overlay/SystemUIResTarget/res/values/dimens.xml b/device/oneplus/fajita/overlay/SystemUIResTarget/res/values/dimens.xml
+index 939cb0f006596449afd67cdabf0bb760775edd9b..79494dbb218af5ca3734a99943e1f4c2c9f11d2e 100644
+--- a/device/oneplus/fajita/overlay/SystemUIResTarget/res/values/dimens.xml
++++ b/device/oneplus/fajita/overlay/SystemUIResTarget/res/values/dimens.xml
+@@ -22,8 +22,5 @@
+     <!-- Microns/ums (1000 um = 1mm) per pixel for the given device. If unspecified, UI that
+         relies on this value will not be sized correctly. -->
+     <item name="pixel_pitch" format="float" type="dimen">63.17</item>
+-
+-    <!-- Margin on the right side of the system icon group on Keyguard. -->
+-    <dimen name="system_icons_keyguard_padding_end">16dp</dimen>
+ </resources>
+ 
+diff --git a/device/oneplus/sdm845-common/BoardConfigCommon.mk b/device/oneplus/sdm845-common/BoardConfigCommon.mk
+index f7e8fc878722276d266ff8ffd4261a804705b3a1..ab3b0c2751088952929aa5749b672bbdff7cb44f 100644
+--- a/device/oneplus/sdm845-common/BoardConfigCommon.mk
++++ b/device/oneplus/sdm845-common/BoardConfigCommon.mk
+@@ -139,6 +139,7 @@ VENDOR_SECURITY_PATCH := 2021-11-01
+ 
+ # Sepolicy
+ TARGET_USES_LOGDUMP_AS_METADATA := true
++include device/lineage/sepolicy/libion/sepolicy.mk
+ include device/lineage/sepolicy/libperfmgr/sepolicy.mk
+ include device/qcom/sepolicy_vndr/SEPolicy.mk
+ 
+diff --git a/device/oneplus/sdm845-common/blob-patches/WfdCommon.patch b/device/oneplus/sdm845-common/blob-patches/WfdCommon.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..527a40845a1349b0c85c409725e1508ffe4eeccd
+--- /dev/null
++++ b/device/oneplus/sdm845-common/blob-patches/WfdCommon.patch
+@@ -0,0 +1,35 @@
++--- a/smali/com/qualcomm/wfd/ExtendedRemoteDisplay.smali
+++++ b/smali/com/qualcomm/wfd/ExtendedRemoteDisplay.smali
++@@ -1561,6 +1561,32 @@
++     throw v3
++ .end method
++ 
+++.method public static blacklist listen(Ljava/lang/String;Landroid/media/RemoteDisplay$Listener;Landroid/os/Handler;Landroid/content/Context;)Lcom/qualcomm/wfd/ExtendedRemoteDisplay;
+++    .locals 2
+++    .param p0, "iface"    # Ljava/lang/String;
+++    .param p1, "listener"    # Landroid/media/RemoteDisplay$Listener;
+++    .param p2, "handler"    # Landroid/os/Handler;
+++    .param p3, "context"    # Landroid/content/Context;
+++
+++    move-object v0, p0
+++
+++    move-object v1, p1
+++
+++    move-object p0, p2
+++
+++    move-object p1, p3
+++
+++    const/4 p2, 0x0
+++
+++    const-string p3, ""
+++
+++    invoke-static/range {v0 .. v5}, Lcom/qualcomm/wfd/ExtendedRemoteDisplay;->listen(Ljava/lang/String;Landroid/media/RemoteDisplay$Listener;Landroid/os/Handler;Landroid/content/Context;ILjava/lang/String;)Lcom/qualcomm/wfd/ExtendedRemoteDisplay;
+++
+++    move-result-object v0
+++
+++    return-object v0
+++.end method
+++
++ .method public static blacklist listen(Ljava/lang/String;Landroid/media/RemoteDisplay$Listener;Landroid/os/Handler;Landroid/content/Context;ILjava/lang/String;)Lcom/qualcomm/wfd/ExtendedRemoteDisplay;
++     .locals 8
++     .param p0, "iface"    # Ljava/lang/String;
+diff --git a/device/oneplus/sdm845-common/blob-patches/libqcodec2_utils.py b/device/oneplus/sdm845-common/blob-patches/libqcodec2_utils.py
+new file mode 100755
+index 0000000000000000000000000000000000000000..9a69d90084e1fe33030b16d4e499e62b9b44f6d9
+--- /dev/null
++++ b/device/oneplus/sdm845-common/blob-patches/libqcodec2_utils.py
+@@ -0,0 +1,83 @@
++#
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++#
++
++import re
++
++from extract_utils.fixups_blob import (
++    BlobFixupCtx,
++    File,
++)
++from extract_utils.tools import (
++    llvm_objdump_path,
++)
++from extract_utils.utils import (
++    run_cmd,
++)
++
++
++def blob_fixup(
++    ctx: BlobFixupCtx,
++    file: File,
++    file_path: str,
++    *args,
++    **kwargs,
++):
++    patches = {
++        # qc2::QC2Buffer::Graphic::GetAlignedHeight(unsigned int, unsigned int)
++        '_ZN3qc29QC2Buffer7Graphic16GetAlignedHeightEjj': (
++            # addw r1, r0, #0x1ff
++            # movw r2, #0x1ff
++            '00 F2 FF 11 40 F2 FF 12',
++            # addw r1, r0, #0x1f
++            # movw r2, #0x1f
++            '00 F2 1F 01 40 F2 1F 02',
++        ),
++        # qc2::QC2Buffer::Graphic::GetAlignedWidth(unsigned int, unsigned int)
++        '_ZN3qc29QC2Buffer7Graphic15GetAlignedWidthEjj': (
++            # addw r1, r0, #0x1ff
++            # movw r2, #0x1ff
++            '00 F2 FF 11 40 F2 FF 12',
++            # addw r1, r0, #0x7f
++            # movw r2, #0x7f
++            '00 F2 7F 01 40 F2 7F 02',
++        ),
++    }
++
++    segments = [
++        (int(vaddr, 16), int(off, 16), int(filesz, 16))
++        for off, vaddr, filesz in re.findall(
++            r'LOAD off\s+(0x[0-9a-f]+) vaddr (0x[0-9a-f]+).*\n'
++            r'\s+filesz (0x[0-9a-f]+)',
++            run_cmd([llvm_objdump_path, '-p', file_path]),
++        )
++    ]
++
++    symbols = {
++        name: (int(addr, 16) & ~1, int(size, 16))
++        for addr, size, name in re.findall(
++            r'^([0-9a-f]+) .*\t([0-9a-f]+)\s+(\S+)$',
++            run_cmd([llvm_objdump_path, '-T', file_path]),
++            re.MULTILINE,
++        )
++        if name in patches
++    }
++
++    with open(file_path, 'rb+') as f:
++        for symbol, (search, replace) in patches.items():
++            search = bytes.fromhex(search)
++            replace = bytes.fromhex(replace)
++
++            addr, size = symbols[symbol]
++            offset = next(
++                addr - vaddr + off
++                for vaddr, off, filesz in segments
++                if vaddr <= addr < vaddr + filesz
++            )
++
++            f.seek(offset)
++            data = f.read(size)
++
++            f.seek(offset)
++            f.write(data.replace(search, replace))
+diff --git a/device/oneplus/sdm845-common/common.mk b/device/oneplus/sdm845-common/common.mk
+index e30690ff4699f572f529756a64887afef7d67dc0..ceeab43b32548d56a0b88fdb70b4ed732100670a 100644
+--- a/device/oneplus/sdm845-common/common.mk
++++ b/device/oneplus/sdm845-common/common.mk
+@@ -110,7 +110,7 @@ PRODUCT_PACKAGES += \
+     android.hardware.audio.effect@6.0-impl \
+     android.hardware.audio.service \
+     android.hardware.bluetooth.audio-impl \
+-    android.hardware.soundtrigger@2.1-impl \
++    android.hardware.soundtrigger@2.2-impl \
+     audio.bluetooth.default \
+     audio.primary.sdm845 \
+     audio.r_submix.default \
+@@ -185,10 +185,6 @@ PRODUCT_PACKAGES += \
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/component-overrides.xml:$(TARGET_COPY_OUT_VENDOR)/etc/sysconfig/component-overrides.xml
+ 
+-# Configstore
+-PRODUCT_PACKAGES += \
+-    disable_configstore
+-
+ # DebugFS
+ PRODUCT_SET_DEBUGFS_RESTRICTIONS := true
+ 
+@@ -209,12 +205,16 @@ PRODUCT_PACKAGES += \
+ PRODUCT_PACKAGES += \
+     android.hardware.drm-service.clearkey
+ 
++# Face unlock
++PRODUCT_PACKAGES += \
++    android.hardware.biometrics.face-service.oneplus
++
++PRODUCT_COPY_FILES += \
++    frameworks/native/data/etc/android.hardware.biometrics.face.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.biometrics.face.xml
++
+ # Fastboot
+ TARGET_BOARD_FASTBOOT_INFO_FILE := $(LOCAL_PATH)/fastboot-info.txt
+ 
+-PRODUCT_PACKAGES += \
+-    fastbootd
+-
+ # GPS
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/gps/apdr.conf:$(TARGET_COPY_OUT_VENDOR)/etc/apdr.conf \
+@@ -238,6 +238,9 @@ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/idc/gf_input.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/gf_input.idc \
+     $(LOCAL_PATH)/keylayout/gf_input.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/gf_input.kl
+ 
++# ION
++$(call soong_config_set_bool,libion,legacy_impl,true)
++
+ # IPACM
+ PRODUCT_PACKAGES += \
+     ipacm \
+@@ -264,7 +267,8 @@ PRODUCT_PACKAGES += \
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/media_codecs_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_c2.xml \
+     $(LOCAL_PATH)/configs/media_codecs_performance_c2.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_performance_c2.xml \
+-    $(LOCAL_PATH)/configs/media_profiles_vendor.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_vendor.xml
++    $(LOCAL_PATH)/configs/media_profiles_vendor.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_profiles_vendor.xml \
++    $(LOCAL_PATH)/configs/video_system_specs.json:$(TARGET_COPY_OUT_VENDOR)/etc/video_system_specs.json
+ 
+ # NFC
+ PRODUCT_PACKAGES += \
+@@ -311,9 +315,10 @@ PRODUCT_COPY_FILES += \
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH) \
+     hardware/google/interfaces \
+-    hardware/google/pixel \
++    hardware/google/pixel/power-libperfmgr \
+     hardware/lineage/interfaces/power-libperfmgr \
+     hardware/oneplus \
++    hardware/oneplus/aidl/face \
+     hardware/qcom-caf/common/libqti-perfd-client \
+     vendor/qcom/opensource/usb/etc
+ 
+diff --git a/device/oneplus/sdm845-common/configs/video_system_specs.json b/device/oneplus/sdm845-common/configs/video_system_specs.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ca3889e0dfedcd9d87a4f053033023d8b4b3f2d
+--- /dev/null
++++ b/device/oneplus/sdm845-common/configs/video_system_specs.json
+@@ -0,0 +1,11 @@
++{
++	"Video": {
++		"Features": {
++			"enc_cvp_enable": false
++		},
++		"Presets": {
++			"enc_default_bframe_count": 1,
++			"enc_max_mbs_per_sec": 3110400
++		}
++	}
++}
+diff --git a/device/oneplus/sdm845-common/extract-files.py b/device/oneplus/sdm845-common/extract-files.py
+index 175efa55c5206974b5e1f582733887710a3f9adf..152932903a3cf7fe7f2c39cd6707776364669a16 100755
+--- a/device/oneplus/sdm845-common/extract-files.py
++++ b/device/oneplus/sdm845-common/extract-files.py
+@@ -46,18 +46,24 @@ lib_fixups: lib_fixups_user_type = {
+ blob_fixups: blob_fixups_user_type = {
+     'product/app/PowerOffAlarm/PowerOffAlarm.apk': blob_fixup()
+         .apktool_patch('blob-patches/PowerOffAlarm.patch'),
+-    'system_ext/bin/wfdservice': blob_fixup()
+-        .add_needed('libwfdservice_shim.so'),
+-    'system_ext/lib/libwfdmmsrc_system.so': blob_fixup()
+-        .add_needed('libgui_shim.so'),
+-    'system_ext/lib/libwfdservice.so': blob_fixup()
+-        .replace_needed('android.media.audio.common.types-V2-cpp.so', 'android.media.audio.common.types-V4-cpp.so'),
++    'system/framework/WfdCommon.jar': blob_fixup()
++        .apktool_patch('blob-patches/WfdCommon.patch'),
+     'system_ext/lib64/lib-imsvideocodec.so': blob_fixup()
+         .add_needed('libgui_shim.so'),
+-    'system_ext/lib64/libwfdnative.so': blob_fixup()
+-        .replace_needed('android.hidl.base@1.0.so', 'libhidlbase.so')
+-        .add_needed('libbinder_shim.so')
+-        .add_needed('libinput_shim.so'),
++    'system_ext/lib64/libwfdavenhancements.so': blob_fixup()
++        .binary_regex_replace(b'\xe8\xc3\x40\xb9', b'\xe8\xc7\x40\xb9')
++        .binary_regex_replace(b'\xf4\xc3\x40\xb9', b'\xf4\xc7\x40\xb9'),
++    'system_ext/lib64/libwfdmmsrc_system.so': blob_fixup()
++        .add_needed('libgui_shim.so')
++        .binary_regex_replace(b'\x00\x94\x80\x52', b'\x00\xa1\x80\x52'),
++    'system_ext/lib64/libwfdservice.so': blob_fixup()
++        .replace_needed('android.media.audio.common.types-V4-cpp.so', 'android.media.audio.common.types-V6-cpp.so'),
++    'vendor/etc/msm_irqbalance.conf': blob_fixup()
++        .regex_replace('IGNORED_IRQ=19,21,38,188$', 'IGNORED_IRQ=7,19,21,38,188,190,191'),
++    'vendor/etc/sensors/hals.conf': blob_fixup()
++        .add_line_if_missing('sensors.oneplus.so'),
++    'vendor/etc/wfdconfig.xml': blob_fixup()
++        .regex_replace('<AudioStreamInSuspend>0</AudioStreamInSuspend>', '<AudioStreamInSuspend>1</AudioStreamInSuspend>'),
+     'vendor/lib/libVDBlurlessAPI_v2.so': blob_fixup()
+         .clear_symbol_version('remote_handle_close')
+         .clear_symbol_version('remote_handle_invoke')
+@@ -66,6 +72,8 @@ blob_fixups: blob_fixups_user_type = {
+         .clear_symbol_version('__aeabi_memcpy')
+         .clear_symbol_version('__aeabi_memset')
+         .clear_symbol_version('__gnu_Unwind_Find_exidx'),
++    'vendor/lib/libqcodec2_utils.so': blob_fixup()
++        .patch_file('blob-patches/libqcodec2_utils.py'),
+     'vendor/lib64/libdpps.so': blob_fixup()
+         .replace_needed('libtinyxml2.so', 'libtinyxml2-v34.so'),
+     ('vendor/lib64/mediadrm/libwvdrmengine.so', 'vendor/lib64/libwvhidl.so'): blob_fixup()
+diff --git a/device/oneplus/sdm845-common/init/fstab.qcom b/device/oneplus/sdm845-common/init/fstab.qcom
+index 044263c04dd3aede9e7b9526c0aa5072562aec70..95d6c7b41afa0a6dd42b32f326945cc2356cc20e 100644
+--- a/device/oneplus/sdm845-common/init/fstab.qcom
++++ b/device/oneplus/sdm845-common/init/fstab.qcom
+@@ -33,11 +33,12 @@
+ # Currently we dont have e2fsck compiled. So fs check would failed.
+ 
+ #<src>                                                 <mnt_point>               <type>  <mnt_flags and options>                            <fs_mgr_flags>
++/dev/block/by-name/system                               /system                   erofs   ro                                                   wait,slotselect,avb,first_stage_mount
+ /dev/block/by-name/system                               /system                   ext4    ro,barrier=1,discard                                 wait,slotselect,avb,first_stage_mount
+ /dev/block/by-name/vendor                               /vendor                   ext4    ro,barrier=1,discard                                 wait,slotselect,avb,first_stage_mount
+ /dev/block/by-name/logdump                              /metadata                 ext4    noatime,nosuid,nodev,discard,data=journal,commit=1   wait,check,formattable,first_stage_mount
+ /dev/block/bootdevice/by-name/op2                       /mnt/vendor/op2           ext4    noatime,nosuid,nodev,barrier=1,data=ordered          wait,check
+-/dev/block/bootdevice/by-name/userdata                  /data                     ext4    noatime,nosuid,nodev,barrier=1,noauto_da_alloc,discard wait,check,fileencryption=aes-256-xts:aes-256-cts:v2,fsverity,quota,formattable
++/dev/block/bootdevice/by-name/userdata                  /data                     f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt    latemount,wait,check,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,metadata_encryption=aes-256-xts,keydirectory=/metadata/vold/metadata_encryption,quota,formattable,checkpoint=fs
+ /dev/block/bootdevice/by-name/modem                     /vendor/firmware_mnt      vfat    ro,shortname=lower,uid=1000,gid=1000,dmask=227,fmask=337,context=u:object_r:firmware_file:s0 wait,slotselect
+ /dev/block/bootdevice/by-name/dsp                       /vendor/dsp               ext4    ro,nosuid,nodev,barrier=1                            wait,slotselect
+ /dev/block/bootdevice/by-name/persist                   /mnt/vendor/persist       ext4    noatime,nosuid,nodev,barrier=1                       wait
+diff --git a/device/oneplus/sdm845-common/init/init.qcom.power.rc b/device/oneplus/sdm845-common/init/init.qcom.power.rc
+index 1e908e2d4e546dc31f710145af1ac10435681c9b..501990cdfaa5767e9fffa4af1cdf263de8ccbb82 100644
+--- a/device/oneplus/sdm845-common/init/init.qcom.power.rc
++++ b/device/oneplus/sdm845-common/init/init.qcom.power.rc
+@@ -194,6 +194,14 @@ on enable-low-power
+     write /proc/sys/vm/swappiness 100
+     write /proc/sys/vm/watermark_scale_factor 1
+ 
++    # IRQ Tuning
++    # IRQ 7: msm_drm
++    # IRQ 190: kgsl_3d0_irq (enchilada)
++    # IRQ 191: kgsl_3d0_irq (fajita)
++    write /proc/irq/7/smp_affinity_list 2
++    write /proc/irq/190/smp_affinity_list 1
++    write /proc/irq/191/smp_affinity_list 1
++
+     # Enable PowerHAL hint processing
+     setprop vendor.powerhal.init 1
+ 
+diff --git a/device/oneplus/sdm845-common/init/init.target.rc b/device/oneplus/sdm845-common/init/init.target.rc
+index cd4146f0c9e0105b50db99ea9e672dc52c406045..c9e052f1e759e4d46e0e13aca618390a8e2f6f88 100755
+--- a/device/oneplus/sdm845-common/init/init.target.rc
++++ b/device/oneplus/sdm845-common/init/init.target.rc
+@@ -38,7 +38,7 @@ on fs
+     wait /dev/block/platform/soc/1d84000.ufshc
+     symlink /dev/block/platform/soc/1d84000.ufshc /dev/block/bootdevice
+     mkdir /mnt/vendor/op2 0660 system system
+-    mount_all /vendor/etc/fstab.qcom
++    mount_all /vendor/etc/fstab.qcom --early
+ #ifdef VENDOR_EDIT
+ # ajinath@SYSTEM, 2020/01/16, [OSP-2080] Recovery boot reason
+     wait /mnt/vendor/op2
+@@ -66,6 +66,9 @@ on post-fs
+ 
+     write /dev/ipa 1
+ 
++on late-fs
++    mount_all /vendor/etc/fstab.qcom --late
++
+ service sec_nvm /vendor/bin/sec_nvm
+     class core
+     user system
+diff --git a/device/oneplus/sdm845-common/manifest.xml b/device/oneplus/sdm845-common/manifest.xml
+index edcd80f0e20dfdbaad558e96251d0b69038939e0..7782ed01e06a9be992910f3f98ee48e49f1f0ba7 100644
+--- a/device/oneplus/sdm845-common/manifest.xml
++++ b/device/oneplus/sdm845-common/manifest.xml
+@@ -35,12 +35,6 @@
+             <instance>legacy/0</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.drm</name>
+-        <transport>hwbinder</transport>
+-        <fqname>@1.3::ICryptoFactory/wfdhdcp</fqname>
+-        <fqname>@1.3::IDrmFactory/wfdhdcp</fqname>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.gatekeeper</name>
+         <transport>hwbinder</transport>
+@@ -50,15 +44,6 @@
+             <instance>default</instance>
+         </interface>
+     </hal>
+-    <hal format="hidl">
+-        <name>android.hardware.media.c2</name>
+-        <transport>hwbinder</transport>
+-        <version>1.0</version>
+-        <interface>
+-            <name>IComponentStore</name>
+-            <instance>default</instance>
+-        </interface>
+-    </hal>
+     <hal format="hidl">
+         <name>android.hardware.radio</name>
+         <transport>hwbinder</transport>
+@@ -89,7 +74,7 @@
+     <hal format="hidl">
+         <name>android.hardware.soundtrigger</name>
+         <transport>hwbinder</transport>
+-        <version>2.1</version>
++        <version>2.2</version>
+         <interface>
+             <name>ISoundTriggerHw</name>
+             <instance>default</instance>
+diff --git a/device/oneplus/sdm845-common/overlay/SettingsResCommon/res/values/lineage_config.xml b/device/oneplus/sdm845-common/overlay/SettingsResCommon/res/values/lineage_config.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b306a185bf9df0e31c8b2e9fde4e087b2a3e2ca
+--- /dev/null
++++ b/device/oneplus/sdm845-common/overlay/SettingsResCommon/res/values/lineage_config.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     Copyright (C) 2022 The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++
++    <!-- Whether Settings should open a separate camera preview during face enrollment -->
++    <bool name="config_face_enroll_hal_owns_camera">true</bool>
++
++</resources>
+diff --git a/device/oneplus/sdm845-common/product.prop b/device/oneplus/sdm845-common/product.prop
+index 6164f6b4fe5a90b35c557b1d1fc87f988adc9df5..a2303a4affc363778eacde2e16f8276c54a20f2f 100644
+--- a/device/oneplus/sdm845-common/product.prop
++++ b/device/oneplus/sdm845-common/product.prop
+@@ -8,4 +8,4 @@ audio.sys.offload.pstimeout.secs=3
+ ro.af.client_heap_size_kbyte=7168
+ 
+ # eBPF
+-ro.bpf.kver_override=5.10.239
++ro.bpf.kver_override=6.1.167
+diff --git a/device/oneplus/sdm845-common/proprietary-files.txt b/device/oneplus/sdm845-common/proprietary-files.txt
+index 606cc15fe805350d0fd2746110312fd4c3b0fc0d..94d48a581c8c6fe031aedaa3b831754d42089eee 100644
+--- a/device/oneplus/sdm845-common/proprietary-files.txt
++++ b/device/oneplus/sdm845-common/proprietary-files.txt
+@@ -382,6 +382,9 @@ vendor/lib64/hw/vendor.qti.esepowermanager@1.1-impl.so
+ vendor/lib64/vendor.qti.esepowermanager@1.0.so
+ vendor/lib64/vendor.qti.esepowermanager@1.1.so
+ 
++# Face unlock
++system/priv-app/OPFaceUnlock/OPFaceUnlock.apk:vendor/etc/faceunlock/resources.zip
++
+ # Gatekeeper
+ vendor/bin/hw/android.hardware.gatekeeper@1.0-service-qti
+ vendor/etc/init/android.hardware.gatekeeper@1.0-service-qti.rc
+@@ -437,6 +440,7 @@ vendor/lib/hw/vulkan.adreno.so|3867df4357444122394a0f2dca8c06026aee7726
+ vendor/lib64/hw/vulkan.adreno.so|975b742ff3557f87c28d89e9f4c84f8bdfba9166
+ 
+ # GNSS
++vendor/app/CACertService/CACertService.apk
+ vendor/bin/hw/android.hardware.gnss@2.1-service-qti
+ vendor/bin/loc_launcher
+ vendor/bin/lowi-server
+@@ -603,12 +607,18 @@ vendor/lib/liblistensoundmodel2.so
+ vendor/lib/libmulawdec.so
+ vendor/lib/libsmwrapper.so
+ 
+-# Media - from guacamole - GM1911_11_H.38
+-vendor/bin/hw/vendor.qti.media.c2@1.0-service|711fc86b6a7768ba844155b61debdda4e291767e
++# Media - from FP4 - FP4.QREL.15.20.0.20260821145807
++vendor/bin/hw/vendor.qti.media.c2@1.0-service|c170ebc5a0416f609186639125132b87a5650ef8
+ vendor/etc/init/vendor.qti.media.c2@1.0-service.rc|11209316ba8aae64b689217bc13b0804f6620678
+-vendor/etc/seccomp_policy/codec2.vendor.base.policy|18b92b02c7906f72c28219dafc37a6fab87f06af
+-vendor/etc/seccomp_policy/codec2.vendor.ext.policy|6a9a9eb3261048f02805261568097410e1a23b2d
+-vendor/lib/libqcodec2.so|25be46d8bc16ba2b88310dea1ea6e4ab25cbe1fa
++vendor/etc/seccomp_policy/codec2.vendor.base-arm.policy|3c396a276dfb589501105e7158459fa2d644607e
++vendor/etc/seccomp_policy/codec2.vendor.ext-arm.policy|a134d3d5d74294ca8164056b42389b1c7dbb2b65
++vendor/etc/vintf/manifest/c2_manifest_vendor.xml|0e532bf1c7d6a0ee2e7e03a9cc3283a5bffc7f8e
++vendor/lib/libqcodec2_base.so|5bec0dec355c90d2a9739105b6d9810291ab9995
++vendor/lib/libqcodec2_basecodec.so|4013b59c405701bcd9a380f6009924522fe99976
++vendor/lib/libqcodec2_core.so|41bf5b1c5c7c00796d7bda68d7e637ae58e57b37
++vendor/lib/libqcodec2_platform.so|02a602d167bfc4d09fe64132a16c0cb594aafad9
++vendor/lib/libqcodec2_utils.so|867b95c219f59126bbf19bb63fba43f9f7a30462|74adc297d11b2e165189e63be40b88b53ffa1f57
++vendor/lib/libqcodec2_v4l2codec.so|0f48aa047e9631c5a1f656080eec1dab8a3d1216
+ 
+ # Neural networks
+ vendor/bin/hw/android.hardware.neuralnetworks@1.3-service-qti
+@@ -1054,91 +1064,69 @@ vendor/lib64/libwvhidl.so
+ vendor/bin/cnss-daemon
+ 
+ # WiFi Display (system) - from LE2125 14.0.0.720(EX01)
+-system/framework/WfdCommon.jar;BOOT_JAR|a661c494d064b79a3f71579592411fada1ea232f
+-system_ext/bin/wfdservice|400d123df78c1ed2e9643ff3ddf5ee5748f954fe|8a0be1b9478adf4b44a1ba34f045b1871f64ac5c
++system/framework/WfdCommon.jar;BOOT_JAR|27251f8421652af8abffb1f3fd9449fe0ec64ee5|6d1f1d953c48a414e978263256e2ed3aec1580b7
++system_ext/bin/wfdservice64:system_ext/bin/wfdservice|6b738758fe3d21d6d53d3fb522e1321b54592fa9
+ system_ext/etc/init/wfdservice.rc|907def8565d8f91f531ca7dfad880af05d540b0c
+-system_ext/etc/permissions/wfd-system-ext-privapp-permissions-qti.xml|10dcd4e58f0652d800d48ae5b76e4fab43fda214
+-system_ext/etc/seccomp_policy/wfdservice.policy|5b3592c965f16b2d55ac89d56d8d3c49a6b5800b
+-system_ext/etc/wfdconfigsink.xml|cb78df66948314a75080a4161321fb3111a0785a
+-system_ext/lib/com.qualcomm.qti.wifidisplayhal@1.0.so|cb88bc73bf9f44d7da000a41d38b309ffdf71370
+-system_ext/lib/libmmosal.so|e806f8040b4e59c6e08e437734a2176090a94ae3
+-system_ext/lib/libmmparser_lite.so|61bbc90e3a26a64007eb9b0871b43cce72ee6b7e
+-system_ext/lib/libmmrtpdecoder.so|4fc76315f11ff5fe416f36b66c9422ef05eae182
+-system_ext/lib/libmmrtpencoder.so|0fa2096eec29eec395f6bd88d7d1049a127e090c
+-system_ext/lib/libwfdavenhancements.so|581db496334d2adb76e6c6af67620f49ca24eabd
+-system_ext/lib/libwfdclient.so|a9639d9f269880700bac6fc06e8302702fb0ab32
+-system_ext/lib/libwfdcommonutils.so|b738182e77f3e7faf72460f09ebdfca7de5e0c23
+-system_ext/lib/libwfdconfigutils.so|a52a96e2699f3a5ad79838e356cd90838e26218b
+-system_ext/lib/libwfddisplayconfig.so|f46fe63fb3d58c143dc92741a962167af3d8b928
+-system_ext/lib/libwfdmminterface.so|5844114d7cc823090a70fe4f44cbda0ddf585ebd
+-system_ext/lib/libwfdmmsink.so|23fb5c836fc06865b229c30b46998e41c0624dac
+-system_ext/lib/libwfdmmsrc_system.so|0adfc69a5560158f3a6803ba720acc795d6d05dc|f4395e4a22bed41fdbe86c988caba7d46cf0c8bf
+-system_ext/lib/libwfdrtsp.so|afd69963c2bd59bdb3ff23e01710c61ed90c5d87
+-system_ext/lib/libwfdservice.so|07e6d0e00393a8c068f75b46531d2e75fdaebde2|679e2cb2b25374a57dfd860286da96abeee04f36
+-system_ext/lib/libwfdsinksm.so|875171cc6ae534dd941eec1c87b78d5961e19c06
+-system_ext/lib/libwfduibcinterface.so|e90fa4920b010bd6ef2bd78c2d2644cbd0fcbffa
+-system_ext/lib/libwfduibcsink.so|91af548471c395a958e6155dd9be19cccbe482d3
+-system_ext/lib/libwfduibcsinkinterface.so|bc0e7dca28d1e5cbc6caf5bd5378f3e6db3b460c
+-system_ext/lib/libwfduibcsrc.so|a0b1c73015c449468db0d2776fdfcc56dfeee53b
+-system_ext/lib/libwfduibcsrcinterface.so|2e24ec6a075407664488b4214eef35cb2ca845f4
+-system_ext/lib/vendor.qti.hardware.wifidisplaysession@1.0.so|45a0a8cd9f1aa5cbe69b113192d42bc42e32e9c3
+-system_ext/lib64/libmmosal.so|8488b27e6a9cda05c68181e8bf20afa7ba345222
+-system_ext/lib64/libmmparser_lite.so|59d550a52773722f1fe515bd5fba86918cf6f54e
+-system_ext/lib64/libmmrtpdecoder.so|0da526d51135ea58236ab6bcc2d1b7484931df24
+-system_ext/lib64/libmmrtpencoder.so|fafe00d1ed3d691c6d2c2d963144218764cad5ae
+-system_ext/lib64/libwfdclient.so|0070b1e88cee6ebaf17dcb02c2706232cc087071
+-system_ext/lib64/libwfdcommonutils.so|14b3bd86703f2aca0abb1232d2304e626c1af644
+-system_ext/lib64/libwfdconfigutils.so|6f1a3a862ddde4245ea58ad310101df620d3a00b
+-system_ext/lib64/libwfddisplayconfig.so|5fd7bf7abaedfe890442f88183c49755b25c39aa
+-system_ext/lib64/libwfdmminterface.so|3f16acefbe87741a5841c1c70cf74ff917299c4c
+-system_ext/lib64/libwfdmmsink.so|8150b750357b606475521b491f78d566673f9888
+-system_ext/lib64/libwfdnative.so;SYMLINK=system_ext/priv-app/WfdService/lib/arm64/libwfdnative.so|92ec61d464c07d9e9020cf413489cdc01fb19abc|b05d302786751221114b087b97b56181b9596102
+-system_ext/lib64/libwfdrtsp.so|8181e44d7c1f722218fabd8fe3bf788454a3f586
+-system_ext/lib64/libwfdsinksm.so|c4d68ecbe0accd24296c18444e5a82b6a24be8d8
+-system_ext/lib64/libwfduibcinterface.so|dca32fe063bdba7ce3b131b16cf112b793ae03ad
+-system_ext/lib64/libwfduibcsink.so|63ea93b1a6aec75a294baf50007270807a819e21
+-system_ext/lib64/libwfduibcsinkinterface.so|39c123bd9a4d7a8fa317f8ed4d86972dcfab0423
+-system_ext/lib64/libwfduibcsrc.so|5557f3bd58c37b7e3b28e13f2f86d55930b14ab6
+-system_ext/lib64/libwfduibcsrcinterface.so|77cead9bf7b60384fe1e11dc2b25bd99af0b4608
+-system_ext/priv-app/WfdService/WfdService.apk|7191da7d336f6018ee292af4e69167677b9f5bd1
+-
+-# WiFi Display (vendor)
+-vendor/bin/wfdhdcphalservice
+-vendor/bin/wfdvndservice
+-vendor/bin/wifidisplayhalservice
+-vendor/etc/init/android.hardware.drm@1.1-service.wfdhdcp.rc
+-vendor/etc/init/com.qualcomm.qti.wifidisplayhal@1.0-service.rc
+-vendor/etc/init/wfdvndservice.rc
+-vendor/etc/seccomp_policy/wfdhdcphalservice.policy
+-vendor/etc/seccomp_policy/wfdvndservice.policy
+-vendor/etc/seccomp_policy/wifidisplayhalservice.policy
+-vendor/lib/libFileMux_proprietary.so
+-vendor/lib/libmm-hdcpmgr.so
+-vendor/lib/libmmosal.so;MODULE_SUFFIX=_vendor
+-vendor/lib/libmmrtpdecoder_proprietary.so
+-vendor/lib/libmmrtpencoder_proprietary.so
+-vendor/lib/libwfdcodecv4l2_proprietary.so
+-vendor/lib/libwfdcommonutils_proprietary.so
+-vendor/lib/libwfdconfigutils_proprietary.so
+-vendor/lib/libwfddisplayconfig_proprietary.so
+-vendor/lib/libwfdhdcpcp.so
+-vendor/lib/libwfdhdcpservice_proprietary.so
+-vendor/lib/libwfdmminterface_proprietary.so
+-vendor/lib/libwfdmmservice_proprietary.so
+-vendor/lib/libwfdmmsrc_proprietary.so
+-vendor/lib/libwfdmodulehdcpsession.so
+-vendor/lib/libwfdrtsp_proprietary.so
+-vendor/lib/libwfdsessionmodule.so
+-vendor/lib/libwfdsourcesession_proprietary.so
+-vendor/lib/libwfdsourcesm_proprietary.so
+-vendor/lib/libwfduibcinterface_proprietary.so
+-vendor/lib/libwfduibcsink_proprietary.so
+-vendor/lib/libwfduibcsinkinterface_proprietary.so
+-vendor/lib/libwfduibcsrc_proprietary.so
+-vendor/lib/libwfduibcsrcinterface_proprietary.so
+-vendor/lib/libwfdutils_proprietary.so
+-vendor/lib/vendor.qti.hardware.wifidisplaysession@1.0.so;MODULE_SUFFIX=_vendor
+-vendor/lib/vendor.qti.hardware.wifidisplaysessionl@1.0-halimpl.so
++system_ext/etc/permissions/wfd-system-ext-privapp-permissions-qti.xml|6669d5ee462c981663b8ac573d84d334e4eed96c
++system_ext/etc/seccomp_policy/wfdservice64.policy|1e331272649395423b11c575892e0bdc9433b820
++system_ext/etc/wfdconfigsink.xml|7bbf8092ff574be7ed951b1a4026471f51e4b6f5
++system_ext/lib64/libmmosal.so|652aa00e3df35ec56fdd78b02c826bd2ba18f606
++system_ext/lib64/libmmparser_lite.so|fd3736d7e6cc37224694fb50a2886d30631dbe77
++system_ext/lib64/libmmrtpdecoder.so|51c486b525879c1239062f0fa6b591c3e0abaaa0
++system_ext/lib64/libmmrtpencoder.so|946d85b6b852ee95e17b40b00c4c85ebfa72c85c
++system_ext/lib64/libwfdavenhancements.so|e5a06c6ea07c0cd4ebb73b030b87bf5e51a553e3|b7c451d36e96f5d38a1a1312f8b4c6dbca2e93e9
++system_ext/lib64/libwfdclient.so|ae443c8657e680558cce30039409cee1e6ab5505
++system_ext/lib64/libwfdcommonutils.so|27c411978b486ccc075862fa2eff450990b9d47a
++system_ext/lib64/libwfdconfigutils.so|d05d03298caf2e233c69689cf1fed0dd19a02be1
++system_ext/lib64/libwfddisplayconfig.so|2717202736b678390be7518ce6f69a63079e4217
++system_ext/lib64/libwfdmminterface.so|b560306dbc7b2bffb734c8eb6439dd3721f75c12
++system_ext/lib64/libwfdmmsink.so|a250fd4085ec04345db8067f11962f57c3b166f0
++system_ext/lib64/libwfdmmsrc_system.so|69e08746a9557ee5fba3e02a8170032db0fa0105|f22be4b733463191c57070ab34eb2359a6b0a1fc
++system_ext/lib64/libwfdnative.so;SYMLINK=system_ext/priv-app/WfdService/lib/arm64/libwfdnative.so|923acb22f26dc3aab5115cf685a161611e43c018
++system_ext/lib64/libwfdrtsp.so|14eec96c4fa615096c473d5a269ba315a53cfd00
++system_ext/lib64/libwfdservice.so|429839b831a8b16fb858179241dc6183c50bdf13|93356861345e8ebd417b349c9b2fb7deda5233cf
++system_ext/lib64/libwfdsinksm.so|e714120166d6480ada0b629ddd73c499c73c55a2
++system_ext/lib64/libwfduibcinterface.so|62a596c93efa57bdc79b078d74a3ccf4d19d1f58
++system_ext/lib64/libwfduibcsink.so|a6fc5d0245e23648812a535f7338d562c9317f09
++system_ext/lib64/libwfduibcsinkinterface.so|2db07ec7a9a6206d2782439e247b35fbe62a550f
++system_ext/lib64/libwfduibcsrc.so|ac3e0988fb5c36c6c4561f04e0e5d53d7de2ad76
++system_ext/lib64/libwfduibcsrcinterface.so|d19e9b5c35f61cc696a9c999dce6eb11d781bd8c
++system_ext/lib64/vendor.qti.hardware.wifidisplaysession@1.0.so|7b3051498476202797fce711a6dcc42ae6a7b8ea
++system_ext/lib64/vendor.qti.hardware.wifidisplaysession_aidl-V2-ndk.so|b2f864d6ae621758bef6f4081af353e2e11e04d8
++system_ext/priv-app/WfdService/WfdService.apk|7d7e4ce1ec07338f1d2abf39035a8f44714a4a40
+ 
+-# WiFi Display (vendor) - from lemonadep - TP1A.220624.003
+-vendor/etc/wfdconfig.xml|4f863ac9a71bafff8afc14e8fab26af979bbb1d6
++# WiFi Display (vendor) - from FP4 - FP4.QREL.15.20.0.20260821145807
++vendor/bin/wfdvndservice|194bb3aef5237f05d0c8fab2c88846147a6cc55a
++vendor/bin/wifidisplayhalservice|36bddae1febbee1bb53a80646d17c0fe36199757
++vendor/etc/init/android.hardware.drm@1.1-service.wfdhdcp.rc|c266f08783a17f6583e3f22c85e55b0c200442ea
++vendor/etc/init/com.qualcomm.qti.wifidisplayhal@1.0-service.rc|576ce4393b7746b77a230745aa9e9ee3bd31b17d
++vendor/etc/init/wfdvndservice.rc|42e28fb8e0bf00620d7b9939b5bd3164ca671033
++vendor/etc/seccomp_policy/wfdvndservice.policy|b46f0c22a1f9b65c6750205e161c0a3f84ac716b
++vendor/etc/seccomp_policy/wifidisplayhalservice.policy|698f46d3a3b89be125e2fe88439c770e5c647037
++vendor/etc/wfdconfig.xml|9e13371f7ae509cc0bbb3f2ace93c5ea5d87bf0f|de5e4d403a6cebca99fbd56fb8814319114fc523
++vendor/lib/libFileMux_proprietary.so|350e50a857eaca20feb77e9c886068055818c3bc
++vendor/lib/libmmosal.so;MODULE_SUFFIX=_vendor|dd0d1a01f4934e519d86c1e43ab2cfd2cc11f524
++vendor/lib/libmmrtpdecoder_proprietary.so|f95339c9cd1128bd1425c148b90fae8555720d3e
++vendor/lib/libmmrtpencoder_proprietary.so|399e4f5edae72e267828b4abea04a1b1a02eff30
++vendor/lib/libwfdcodecv4l2_proprietary.so|d873190c685db6379658db5e62f7ec32160adea6
++vendor/lib/libwfdcommonutils_proprietary.so|850c523591db802c01d90982c355cdc7e1844458
++vendor/lib/libwfdconfigutils_proprietary.so|2fe34e1af2d1a44b048064bfec32702c34792efa
++vendor/lib/libwfddisplayconfig_proprietary.so|f24b3956a71df1f9602a0cfd486616e4f79c01bf
++vendor/lib/libwfdhdcpcp.so|0265a590f982882dff6a1f6ded4c52c77bc9613f
++vendor/lib/libwfdhdcpservice_proprietary.so|d34c99fd88cc46103249149c4cf7144c0ade71be
++vendor/lib/libwfdmminterface_proprietary.so|afb38905fdc951985357765e830e2a14720ce668
++vendor/lib/libwfdmmservice_proprietary.so|3e813eceb99e6c82184fad95a88ac5fe6a877a7d
++vendor/lib/libwfdmmsrc_proprietary.so|37fe3e8929fb7989ea200704a615747345379588
++vendor/lib/libwfdmodulehdcpsession.so|f6c62db3a22b0b726f57368c66153d2890a2e187
++vendor/lib/libwfdrtsp_proprietary.so|c3587bb20fcb047499e80d0ffd97a2d7db092248
++vendor/lib/libwfdsessionmodule.so|bdaaf7369505e80b2f351eaeac3cab603d8f113c
++vendor/lib/libwfdsourcesession_proprietary.so|c1eaaec718aca421dd4b8a294678a5695dfcb2be
++vendor/lib/libwfdsourcesm_proprietary.so|fb91ee8496251a2b64dfccdb6fe28863bbcce78c
++vendor/lib/libwfduibcinterface_proprietary.so|6c58302aa9d8b8ff044c6e79ddfb5ef9ce01b57e
++vendor/lib/libwfduibcsink_proprietary.so|1494b91472803b7d7e51044d50b96c4193251c82
++vendor/lib/libwfduibcsinkinterface_proprietary.so|c8b59137820fc3d27d9186b57bbcb8b06bc80299
++vendor/lib/libwfduibcsrc_proprietary.so|5ef39723ad9858b26c24a0c4853723a08183ef5c
++vendor/lib/libwfduibcsrcinterface_proprietary.so|826a3a7c9f81e63abe1cf805e6abca2d1e6e0afb
++vendor/lib/libwfdutils_proprietary.so|b35c5ab5e7552600d592316813dda4969debf654
++vendor/lib/vendor.qti.hardware.wifidisplaysession@1.0.so;MODULE_SUFFIX=_vendor|1c38bab7199c0ebd418749b16dc8e10610eaf17c
++vendor/lib/vendor.qti.hardware.wifidisplaysessionl@1.0-halimpl.so|dd1f77c8824c288fae5410e3e2ae0b55e206053b
+diff --git a/device/oneplus/sdm845-common/sepolicy/private/keyhandler_app.te b/device/oneplus/sdm845-common/sepolicy/private/keyhandler_app.te
+index 4dbb2d46336cb30026df3d6b9cfe4614c28f08b8..f5ee71e0ae6ef10b953e34b90d8fba6681f16782 100644
+--- a/device/oneplus/sdm845-common/sepolicy/private/keyhandler_app.te
++++ b/device/oneplus/sdm845-common/sepolicy/private/keyhandler_app.te
+@@ -1,4 +1,4 @@
+-type keyhandler_app, domain;
++type keyhandler_app, domain, coredomain;
+ 
+ app_domain(keyhandler_app)
+ 
+diff --git a/device/oneplus/sdm845-common/sepolicy/vendor/file.te b/device/oneplus/sdm845-common/sepolicy/vendor/file.te
+index a218ab93622757795209352f05f35f4153667d82..7c0d76ebb645fdbfe1e053eb53c6b9da150320c8 100644
+--- a/device/oneplus/sdm845-common/sepolicy/vendor/file.te
++++ b/device/oneplus/sdm845-common/sepolicy/vendor/file.te
+@@ -4,6 +4,8 @@ type oem_file, file_type;
+ type op1_file, file_type;
+ type op2_file, file_type;
+ type opf_file, file_type;
++type vendor_face_data_file, file_type, data_file_type;
++type vendor_face_resources_file, vendor_file_type, file_type;
+ 
+ # procfs
+ type proc_touchpanel, fs_type, proc_type;
+diff --git a/device/oneplus/sdm845-common/sepolicy/vendor/file_contexts b/device/oneplus/sdm845-common/sepolicy/vendor/file_contexts
+index dc728865a4521554d67b151c997893f867512c7a..536f0985c0c72d9292367d1ca7a605d937cd20d4 100644
+--- a/device/oneplus/sdm845-common/sepolicy/vendor/file_contexts
++++ b/device/oneplus/sdm845-common/sepolicy/vendor/file_contexts
+@@ -22,12 +22,19 @@
+ # Block IO
+ /dev/blkio(/.*)?                                                       u:object_r:blkio_file:s0
+ 
++# Data files
++/data/vendor/face(/.*)?    u:object_r:vendor_face_data_file:s0
++
+ # Devices
+ /dev/dash                 u:object_r:dash_device:s0
+ /dev/goodix_fp            u:object_r:fingerprintd_device:s0
+ /dev/opfeature            u:object_r:opf_file:s0
+ 
++# Face unlock
++/(vendor|system/vendor)/etc/faceunlock/resources\.zip    u:object_r:vendor_face_resources_file:s0
++
+ # HALs
++/(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.face-service\.oneplus                u:object_r:hal_face_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint@2\.1-service\.oneplus    u:object_r:hal_fingerprint_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/android\.hardware\.biometrics\.fingerprint@2\.3-service\.oneplus    u:object_r:hal_fingerprint_default_exec:s0
+ /(vendor|system/vendor)/bin/hw/vendor\.lineage\.livedisplay-service\.oneplus                       u:object_r:hal_lineage_livedisplay_qti_exec:s0
+diff --git a/device/oneplus/sdm845-common/sepolicy/vendor/genfs_contexts b/device/oneplus/sdm845-common/sepolicy/vendor/genfs_contexts
+index 9870e04f61500bf05eec3b902c88bd58f50102cc..7acd222f367886f4a970474763dee6cfc84d6a45 100644
+--- a/device/oneplus/sdm845-common/sepolicy/vendor/genfs_contexts
++++ b/device/oneplus/sdm845-common/sepolicy/vendor/genfs_contexts
+@@ -16,6 +16,7 @@ genfscon proc /touchpanel             u:object_r:proc_touchpanel:s0
+ genfscon proc /warp_chg_exit          u:object_r:sysfs_dash_charger:s0
+ 
+ # sysfs
++genfscon sysfs /devices/platform/soc/a90000.i2c/i2c-4/4-0020/fp_irq                                                    u:object_r:sysfs_fod:s0
+ genfscon sysfs /devices/platform/soc/a90000.i2c/i2c-4/4-0020/tp_gesture_touch_hold                                     u:object_r:sysfs_fod:s0
+ genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/idle_encoder_mask                                           u:object_r:vendor_sysfs_graphics:s0
+ genfscon sysfs /devices/platform/soc/ae00000.qcom,mdss_mdp/idle_state                                                  u:object_r:vendor_sysfs_graphics:s0
+diff --git a/device/oneplus/sdm845-common/sepolicy/vendor/hal_face_default.te b/device/oneplus/sdm845-common/sepolicy/vendor/hal_face_default.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f1513bc8db95f2150b0398364af7eb11a371720
+--- /dev/null
++++ b/device/oneplus/sdm845-common/sepolicy/vendor/hal_face_default.te
+@@ -0,0 +1,22 @@
++hal_client_domain(hal_face_default, hal_graphics_allocator)
++
++binder_call(cameraserver, hal_face_default)
++binder_call(hal_face_default, cameraserver)
++
++allow hal_face_default fwk_camera_service:service_manager find;
++
++allow hal_face_default gpu_device:chr_file rw_file_perms;
++allow hal_face_default ion_device:chr_file rw_file_perms;
++allow hal_face_default tee_device:chr_file rw_file_perms;
++
++allow hal_face_default vendor_face_data_file:dir rw_dir_perms;
++allow hal_face_default vendor_face_data_file:file create_file_perms;
++allow hal_face_default vendor_face_resources_file:file { r_file_perms map execute };
++
++type hal_face_default_tmpfs, file_type;
++tmpfs_domain(hal_face_default)
++allow hal_face_default hal_face_default_tmpfs:file open;
++
++r_dir_file(hal_face_default, vendor_sysfs_kgsl)
++
++get_prop(hal_face_default, camera_config_prop)
+diff --git a/device/oneplus/sdm845-common/sepolicy/vendor/hal_sensors_default.te b/device/oneplus/sdm845-common/sepolicy/vendor/hal_sensors_default.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..ab8b95e3b4db2fe3ab07c4a120f837822a7b0639
+--- /dev/null
++++ b/device/oneplus/sdm845-common/sepolicy/vendor/hal_sensors_default.te
+@@ -0,0 +1 @@
++allow hal_sensors_default sysfs_fod:file r_file_perms;
+diff --git a/device/oneplus/sdm845-common/vendor.prop b/device/oneplus/sdm845-common/vendor.prop
+index 15ee6e20f84fe36e0e1bc472fa8b239155b0e15d..7fb266b160b5fdaecb3a1777642bb626ec406a0d 100644
+--- a/device/oneplus/sdm845-common/vendor.prop
++++ b/device/oneplus/sdm845-common/vendor.prop
+@@ -135,6 +135,7 @@ drm.service.enabled=true
+ ro.crypto.dm_default_key.options_format.version=2
+ ro.crypto.volume.contents_mode=aes-256-xts
+ ro.crypto.volume.filenames_mode=aes-256-cts
++ro.crypto.volume.metadata.method=dm-default-key
+ 
+ # fastbootd
+ ro.fastbootd.available=true
+diff --git a/device/oneplus/sdm845-common/wifi/WCNSS_qcom_cfg.ini b/device/oneplus/sdm845-common/wifi/WCNSS_qcom_cfg.ini
+index 65d529a2ff4d589c0477d3f4510301491517cd61..5343a2775b04ac39fe15282c801eb5ad64940a18 100644
+--- a/device/oneplus/sdm845-common/wifi/WCNSS_qcom_cfg.ini
++++ b/device/oneplus/sdm845-common/wifi/WCNSS_qcom_cfg.ini
+@@ -32,7 +32,6 @@ gMCAddrListEnable=1
+ # 3: drop all broadcast and multicast frames, except ARP and ICMPv6
+ gHwFilterMode=3
+ gBpfFilterEnable=1
+-gEnableMacAddrSpoof=1
+ #gFwDebugLogLevel=3
+ #gFwDebugModuleLoglevel=2,1,3,1,5,1,9,1,13,1,14,1,18,1,19,1,26,1,28,1,29,1,31,1,36,1,38,1,46,1,47,1,50,1,52,1,53,1,56,1,60,1,61,1
+ gChannelBondingMode24GHz=0
+@@ -430,14 +429,6 @@ gTDLSExternalControl=1
+ # TDLS connection.
+ gEnableTDLSOffChannel=1
+ 
+-# Enable or Disable Random MAC (Spoofing)
+-# 1=Enable, 0=Disable (default)
+-# ifndef VENDOR_EDIT
+-#gEnableMacAddrSpoof=1
+-# else
+-gEnableMacAddrSpoof=0
+-# endif VENDOR_EDIT
+-
+ ################ Datapath feature set Begin ################
+ # Bus bandwidth threshold values in terms of number of packets
+ gBusBandwidthHighThreshold=2000
+diff --git a/frameworks/av/services/camera/libcameraservice/CameraService.cpp b/frameworks/av/services/camera/libcameraservice/CameraService.cpp
+index c05d4af644a972f4e2bf4739ee24f1a544038152..315f4e3cf09ab3f8e05939cca8afb12b0f8cc49d 100644
+--- a/frameworks/av/services/camera/libcameraservice/CameraService.cpp
++++ b/frameworks/av/services/camera/libcameraservice/CameraService.cpp
+@@ -25,6 +25,7 @@
+ #include <cstring>
+ #include <ctime>
+ #include <iostream>
++#include <mutex>
+ #include <sstream>
+ #include <string>
+ #include <sys/types.h>
+@@ -5938,6 +5939,15 @@ status_t CameraService::ServiceListener::initialize(bool isProcessLocalTest) {
+         ALOGV("ServiceListener add frozen state change callback");
+         mFrozenCallback = sp<CameraFrozenStateCallback>::make(this, mListenerPid);
+         ret = remoteBinder->addFrozenStateChangeCallback(mFrozenCallback);
++        if (ret == INVALID_OPERATION) {
++            mFrozenCallback.clear();
++            static std::once_flag warnOnce;
++            std::call_once(warnOnce, [] {
++                ALOGW("Kernel lacks Binder freeze notifications. Keeping camera listener with "
++                      "death notifications only.");
++            });
++            return OK;
++        }
+     }
+     return ret;
+ }
+diff --git a/hardware/oneplus/hidl/fingerprint/BiometricsFingerprint.h b/hardware/oneplus/hidl/fingerprint/BiometricsFingerprint.h
+index 43638211a8b43552d3a147806a34723033658adb..285650c334701f4ae257b3f89d59a560893326f7 100644
+--- a/hardware/oneplus/hidl/fingerprint/BiometricsFingerprint.h
++++ b/hardware/oneplus/hidl/fingerprint/BiometricsFingerprint.h
+@@ -25,6 +25,7 @@
+ #include <hidl/MQDescriptor.h>
+ #include <hidl/Status.h>
+ #include <log/log.h>
++#include <mutex>
+ 
+ #include <vendor/oneplus/fingerprint/extension/1.0/IVendorFingerprintExtensions.h>
+ 
+diff --git a/hardware/oneplus/packages/Doze/src/org/lineageos/settings/doze/PickupSensor.kt b/hardware/oneplus/packages/Doze/src/org/lineageos/settings/doze/PickupSensor.kt
+index 675481526e19ce13da70c363693d6c1f0c0f00be..9ac9e0059de1fcf1f674ad7941a0f888b87424ab 100644
+--- a/hardware/oneplus/packages/Doze/src/org/lineageos/settings/doze/PickupSensor.kt
++++ b/hardware/oneplus/packages/Doze/src/org/lineageos/settings/doze/PickupSensor.kt
+@@ -10,6 +10,8 @@ import android.hardware.Sensor
+ import android.hardware.SensorEvent
+ import android.hardware.SensorEventListener
+ import android.hardware.SensorManager
++import android.os.Handler
++import android.os.Looper
+ import android.os.PowerManager
+ import android.os.SystemClock
+ import android.util.Log
+@@ -27,10 +29,16 @@ class PickupSensor(
+     private val sensorManager = context.getSystemService(SensorManager::class.java)!!
+     private val sensor = Utils.getSensor(sensorManager, sensorType)
+ 
++    private val proximity = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
++    private val handler = Handler(Looper.getMainLooper())
++    private var pendingCheck: Runnable? = null
++    private var enabled = false
++
+     private val executorService = Executors.newSingleThreadExecutor()
+     private var entryTimestamp = 0L
+ 
+     override fun onSensorChanged(event: SensorEvent) {
++        if (!enabled || event.values.isEmpty()) return
+         if (DEBUG) Log.d(TAG, "Got sensor event: ${event.values[0]}")
+         val delta = SystemClock.elapsedRealtime() - entryTimestamp
+         if (delta < MIN_PULSE_INTERVAL_MS) {
+@@ -39,23 +47,59 @@ class PickupSensor(
+         entryTimestamp = SystemClock.elapsedRealtime()
+         if (event.values[0] == sensorValue) {
+             if (Utils.isPickUpSetToWake(context)) {
+-                wakeLock.acquire(WAKELOCK_TIMEOUT_MS)
+-                powerManager.wakeUpWithProximityCheck(
+-                    SystemClock.uptimeMillis(),
+-                    PowerManager.WAKE_REASON_GESTURE,
+-                    TAG,
+-                    Display.DEFAULT_DISPLAY,
+-                )
++                checkProximity()
+             } else {
+                 Utils.launchDozePulse(context)
+             }
+         }
+     }
+ 
++    private fun checkProximity() {
++        val sensor = proximity ?: return
++        if (pendingCheck != null) return
++
++        val check = object : SensorEventListener, Runnable {
++            override fun onSensorChanged(event: SensorEvent) {
++                if (pendingCheck !== this) return
++                try {
++                    val distance = event.values.firstOrNull() ?: return
++                    val threshold = minOf(5f, sensor.maximumRange)
++                    if (enabled && threshold > 0f && distance in threshold..sensor.maximumRange) {
++                        powerManager.wakeUp(
++                            SystemClock.uptimeMillis(),
++                            PowerManager.WAKE_REASON_GESTURE,
++                            TAG,
++                            Display.DEFAULT_DISPLAY,
++                        )
++                    }
++                } finally {
++                    run()
++                }
++            }
++
++            override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
++
++            override fun run() {
++                if (pendingCheck !== this) return
++                pendingCheck = null
++                handler.removeCallbacks(this)
++                sensorManager.unregisterListener(this, sensor)
++                if (wakeLock.isHeld) wakeLock.release()
++            }
++        }
++        pendingCheck = check
++        wakeLock.acquire(WAKELOCK_TIMEOUT_MS)
++        handler.postDelayed(check, PROXIMITY_TIMEOUT_MS)
++        if (!sensorManager.registerListener(check, sensor, SensorManager.SENSOR_DELAY_NORMAL, handler)) {
++            check.run()
++        }
++    }
++
+     override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {}
+ 
+     fun enable() {
+         if (sensor != null) {
++            enabled = true
+             Log.d(TAG, "Enabling")
+             executorService.submit {
+                 entryTimestamp = SystemClock.elapsedRealtime()
+@@ -65,6 +109,8 @@ class PickupSensor(
+     }
+ 
+     fun disable() {
++        enabled = false
++        pendingCheck?.run()
+         if (sensor != null) {
+             Log.d(TAG, "Disabling")
+             executorService.submit { sensorManager.unregisterListener(this, sensor) }
+@@ -76,6 +122,7 @@ class PickupSensor(
+         private const val DEBUG = false
+ 
+         private const val MIN_PULSE_INTERVAL_MS = 2500L
++        private const val PROXIMITY_TIMEOUT_MS = 250L
+         private const val WAKELOCK_TIMEOUT_MS = 300L
+     }
+ }
+diff --git a/hardware/oneplus/sensors/Android.bp b/hardware/oneplus/sensors/Android.bp
+new file mode 100644
+index 0000000000000000000000000000000000000000..964e581e5a46735ed94fabf430710655aeded8e0
+--- /dev/null
++++ b/hardware/oneplus/sensors/Android.bp
+@@ -0,0 +1,35 @@
++//
++// Copyright (C) 2022 The LineageOS Project
++//
++// SPDX-License-Identifier: Apache-2.0
++//
++
++cc_library_shared {
++    name: "sensors.oneplus",
++    defaults: ["hidl_defaults"],
++    srcs: [
++        "Sensor.cpp",
++        "SensorsSubHal.cpp",
++    ],
++    shared_libs: [
++        "android.hardware.sensors@1.0",
++        "android.hardware.sensors@2.0",
++        "android.hardware.sensors@2.0-ScopedWakelock",
++        "android.hardware.sensors@2.1",
++        "libcutils",
++        "libfmq",
++        "libhardware",
++        "libhidlbase",
++        "liblog",
++        "libpower",
++        "libutils",
++    ],
++    static_libs: [
++        "android.hardware.sensors@1.0-convert",
++        "android.hardware.sensors@2.X-multihal",
++    ],
++    cflags: [
++        "-DLOG_TAG=\"sensors.oneplus\"",
++    ],
++    vendor: true,
++}
+diff --git a/hardware/oneplus/sensors/Sensor.cpp b/hardware/oneplus/sensors/Sensor.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..f831d7764aaac3f546c11c61cb3508c916ae92fd
+--- /dev/null
++++ b/hardware/oneplus/sensors/Sensor.cpp
+@@ -0,0 +1,346 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "Sensor.h"
++
++#include <hardware/sensors.h>
++#include <log/log.h>
++#include <utils/SystemClock.h>
++
++#include <cmath>
++
++namespace {
++
++static bool readFpState(int fd, int& screenX, int& screenY) {
++    char buffer[512];
++    int state = 0;
++    int rc;
++
++    rc = lseek(fd, 0, SEEK_SET);
++    if (rc) {
++        ALOGE("failed to seek: %d", rc);
++        return false;
++    }
++
++    rc = read(fd, &buffer, sizeof(buffer));
++    if (rc < 0) {
++        ALOGE("failed to read state: %d", rc);
++        return false;
++    }
++
++    rc = sscanf(buffer, "%d,%d,%d", &screenX, &screenY, &state);
++    if (rc < 0) {
++        ALOGE("failed to parse fp state: %d", rc);
++        return false;
++    }
++
++    return state > 0;
++}
++
++}  // anonymous namespace
++
++namespace android {
++namespace hardware {
++namespace sensors {
++namespace V2_1 {
++namespace subhal {
++namespace implementation {
++
++using ::android::hardware::sensors::V1_0::MetaDataEventType;
++using ::android::hardware::sensors::V1_0::OperationMode;
++using ::android::hardware::sensors::V1_0::Result;
++using ::android::hardware::sensors::V1_0::SensorFlagBits;
++using ::android::hardware::sensors::V1_0::SensorStatus;
++using ::android::hardware::sensors::V2_1::Event;
++using ::android::hardware::sensors::V2_1::SensorInfo;
++using ::android::hardware::sensors::V2_1::SensorType;
++
++Sensor::Sensor(int32_t sensorHandle, ISensorsEventCallback* callback)
++    : mIsEnabled(false),
++      mSamplingPeriodNs(0),
++      mLastSampleTimeNs(0),
++      mCallback(callback),
++      mMode(OperationMode::NORMAL) {
++    mSensorInfo.sensorHandle = sensorHandle;
++    mSensorInfo.vendor = "The LineageOS Project";
++    mSensorInfo.version = 1;
++    constexpr float kDefaultMaxDelayUs = 1000 * 1000;
++    mSensorInfo.maxDelay = kDefaultMaxDelayUs;
++    mSensorInfo.fifoReservedEventCount = 0;
++    mSensorInfo.fifoMaxEventCount = 0;
++    mSensorInfo.requiredPermission = "";
++    mSensorInfo.flags = 0;
++    mRunThread = std::thread(startThread, this);
++}
++
++Sensor::~Sensor() {
++    // Ensure that lock is unlocked before calling mRunThread.join() or a
++    // deadlock will occur.
++    {
++        std::unique_lock<std::mutex> lock(mRunMutex);
++        mStopThread = true;
++        mIsEnabled = false;
++        mWaitCV.notify_all();
++    }
++    mRunThread.join();
++}
++
++const SensorInfo& Sensor::getSensorInfo() const {
++    return mSensorInfo;
++}
++
++void Sensor::batch(int32_t samplingPeriodNs) {
++    samplingPeriodNs =
++            std::clamp(samplingPeriodNs, mSensorInfo.minDelay * 1000, mSensorInfo.maxDelay * 1000);
++
++    if (mSamplingPeriodNs != samplingPeriodNs) {
++        mSamplingPeriodNs = samplingPeriodNs;
++        // Wake up the 'run' thread to check if a new event should be generated now
++        mWaitCV.notify_all();
++    }
++}
++
++void Sensor::activate(bool enable) {
++    std::lock_guard<std::mutex> lock(mRunMutex);
++    if (mIsEnabled != enable) {
++        mIsEnabled = enable;
++        mWaitCV.notify_all();
++    }
++}
++
++Result Sensor::flush() {
++    // Only generate a flush complete event if the sensor is enabled and if the sensor is not a
++    // one-shot sensor.
++    if (!mIsEnabled) {
++        return Result::BAD_VALUE;
++    }
++
++    // Note: If a sensor supports batching, write all of the currently batched events for the sensor
++    // to the Event FMQ prior to writing the flush complete event.
++    Event ev;
++    ev.sensorHandle = mSensorInfo.sensorHandle;
++    ev.sensorType = SensorType::META_DATA;
++    ev.u.meta.what = MetaDataEventType::META_DATA_FLUSH_COMPLETE;
++    std::vector<Event> evs{ev};
++    mCallback->postEvents(evs, isWakeUpSensor());
++
++    return Result::OK;
++}
++
++void Sensor::startThread(Sensor* sensor) {
++    sensor->run();
++}
++
++void Sensor::run() {
++    std::unique_lock<std::mutex> runLock(mRunMutex);
++    constexpr int64_t kNanosecondsInSeconds = 1000 * 1000 * 1000;
++
++    while (!mStopThread) {
++        if (!mIsEnabled || mMode == OperationMode::DATA_INJECTION) {
++            mWaitCV.wait(runLock, [&] {
++                return ((mIsEnabled && mMode == OperationMode::NORMAL) || mStopThread);
++            });
++        } else {
++            timespec curTime;
++            clock_gettime(CLOCK_REALTIME, &curTime);
++            int64_t now = (curTime.tv_sec * kNanosecondsInSeconds) + curTime.tv_nsec;
++            int64_t nextSampleTime = mLastSampleTimeNs + mSamplingPeriodNs;
++
++            if (now >= nextSampleTime) {
++                mLastSampleTimeNs = now;
++                nextSampleTime = mLastSampleTimeNs + mSamplingPeriodNs;
++                mCallback->postEvents(readEvents(), isWakeUpSensor());
++            }
++
++            mWaitCV.wait_for(runLock, std::chrono::nanoseconds(nextSampleTime - now));
++        }
++    }
++}
++
++bool Sensor::isWakeUpSensor() {
++    return mSensorInfo.flags & static_cast<uint32_t>(SensorFlagBits::WAKE_UP);
++}
++
++std::vector<Event> Sensor::readEvents() {
++    std::vector<Event> events;
++    Event event;
++    event.sensorHandle = mSensorInfo.sensorHandle;
++    event.sensorType = mSensorInfo.type;
++    event.timestamp = ::android::elapsedRealtimeNano();
++    event.u.vec3.x = 0;
++    event.u.vec3.y = 0;
++    event.u.vec3.z = 0;
++    event.u.vec3.status = SensorStatus::ACCURACY_HIGH;
++    events.push_back(event);
++    return events;
++}
++
++void Sensor::setOperationMode(OperationMode mode) {
++    std::lock_guard<std::mutex> lock(mRunMutex);
++    if (mMode != mode) {
++        mMode = mode;
++        mWaitCV.notify_all();
++    }
++}
++
++bool Sensor::supportsDataInjection() const {
++    return mSensorInfo.flags & static_cast<uint32_t>(SensorFlagBits::DATA_INJECTION);
++}
++
++Result Sensor::injectEvent(const Event& event) {
++    Result result = Result::OK;
++    if (event.sensorType == SensorType::ADDITIONAL_INFO) {
++        // When in OperationMode::NORMAL, SensorType::ADDITIONAL_INFO is used to push operation
++        // environment data into the device.
++    } else if (!supportsDataInjection()) {
++        result = Result::INVALID_OPERATION;
++    } else if (mMode == OperationMode::DATA_INJECTION) {
++        mCallback->postEvents(std::vector<Event>{event}, isWakeUpSensor());
++    } else {
++        result = Result::BAD_VALUE;
++    }
++    return result;
++}
++
++OneShotSensor::OneShotSensor(int32_t sensorHandle, ISensorsEventCallback* callback)
++    : Sensor(sensorHandle, callback) {
++    mSensorInfo.minDelay = -1;
++    mSensorInfo.maxDelay = 0;
++    mSensorInfo.flags |= SensorFlagBits::ONE_SHOT_MODE;
++}
++
++UdfpsSensor::UdfpsSensor(int32_t sensorHandle, ISensorsEventCallback* callback)
++    : OneShotSensor(sensorHandle, callback) {
++    mSensorInfo.name = "UDFPS Sensor";
++    mSensorInfo.type =
++            static_cast<SensorType>(static_cast<int32_t>(SensorType::DEVICE_PRIVATE_BASE) + 1);
++    mSensorInfo.typeAsString = "org.lineageos.sensor.udfps";
++    mSensorInfo.maxRange = 2048.0f;
++    mSensorInfo.resolution = 1.0f;
++    mSensorInfo.power = 0;
++    mSensorInfo.flags |= SensorFlagBits::WAKE_UP;
++
++    int rc;
++
++    rc = pipe(mWaitPipeFd);
++    if (rc < 0) {
++        mWaitPipeFd[0] = -1;
++        mWaitPipeFd[1] = -1;
++        ALOGE("failed to open wait pipe: %d", rc);
++    }
++
++    mPollFd = open("/sys/devices/platform/soc/a90000.i2c/i2c-4/4-0020/fp_irq", O_RDONLY);
++    if (mPollFd < 0) {
++        ALOGE("failed to open poll fd: %d", mPollFd);
++    }
++
++    if (mWaitPipeFd[0] < 0 || mWaitPipeFd[1] < 0 || mPollFd < 0) {
++        mStopThread = true;
++        return;
++    }
++
++    mPolls[0] = {
++            .fd = mWaitPipeFd[0],
++            .events = POLLIN,
++    };
++
++    mPolls[1] = {
++            .fd = mPollFd,
++            .events = POLLERR | POLLPRI,
++    };
++}
++
++UdfpsSensor::~UdfpsSensor() {
++    interruptPoll();
++}
++
++void UdfpsSensor::activate(bool enable) {
++    std::lock_guard<std::mutex> lock(mRunMutex);
++
++    if (mIsEnabled != enable) {
++        mIsEnabled = enable;
++
++        interruptPoll();
++        mWaitCV.notify_all();
++    }
++}
++
++void UdfpsSensor::setOperationMode(OperationMode mode) {
++    Sensor::setOperationMode(mode);
++    interruptPoll();
++}
++
++void UdfpsSensor::run() {
++    std::unique_lock<std::mutex> runLock(mRunMutex);
++    bool reportEvent = false;
++
++    while (!mStopThread) {
++        if (!mIsEnabled || mMode == OperationMode::DATA_INJECTION) {
++            reportEvent = false;
++            mWaitCV.wait(runLock, [&] {
++                return ((mIsEnabled && mMode == OperationMode::NORMAL) || mStopThread);
++            });
++        } else {
++            // Cannot hold lock while polling.
++            runLock.unlock();
++            int rc = poll(mPolls, 2, -1);
++            runLock.lock();
++
++            if (rc < 0) {
++                ALOGE("failed to poll: %d", rc);
++                mStopThread = true;
++                continue;
++            }
++
++            if (mPolls[1].revents == mPolls[1].events && readFpState(mPollFd, mScreenX, mScreenY) &&
++                reportEvent) {
++                mIsEnabled = false;
++                mCallback->postEvents(readEvents(), isWakeUpSensor());
++            } else if (mPolls[0].revents == mPolls[0].events) {
++                char buf;
++                read(mWaitPipeFd[0], &buf, sizeof(buf));
++            }
++
++            reportEvent = true;
++        }
++    }
++}
++
++std::vector<Event> UdfpsSensor::readEvents() {
++    std::vector<Event> events;
++    Event event;
++    event.sensorHandle = mSensorInfo.sensorHandle;
++    event.sensorType = mSensorInfo.type;
++    event.timestamp = ::android::elapsedRealtimeNano();
++    event.u.data[0] = mScreenX;
++    event.u.data[1] = mScreenY;
++    events.push_back(event);
++    return events;
++}
++
++void UdfpsSensor::interruptPoll() {
++    if (mWaitPipeFd[1] < 0) return;
++
++    char c = '1';
++    write(mWaitPipeFd[1], &c, sizeof(c));
++}
++
++}  // namespace implementation
++}  // namespace subhal
++}  // namespace V2_1
++}  // namespace sensors
++}  // namespace hardware
++}  // namespace android
+diff --git a/hardware/oneplus/sensors/Sensor.h b/hardware/oneplus/sensors/Sensor.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b68971a0e132968d0f551db526a6b742fd16bd4
+--- /dev/null
++++ b/hardware/oneplus/sensors/Sensor.h
+@@ -0,0 +1,122 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include <android/hardware/sensors/2.1/types.h>
++#include <fcntl.h>
++#include <poll.h>
++#include <unistd.h>
++
++#include <condition_variable>
++#include <memory>
++#include <mutex>
++#include <thread>
++#include <vector>
++
++using ::android::hardware::sensors::V1_0::OperationMode;
++using ::android::hardware::sensors::V1_0::Result;
++using ::android::hardware::sensors::V2_1::Event;
++using ::android::hardware::sensors::V2_1::SensorInfo;
++using ::android::hardware::sensors::V2_1::SensorType;
++
++namespace android {
++namespace hardware {
++namespace sensors {
++namespace V2_1 {
++namespace subhal {
++namespace implementation {
++
++class ISensorsEventCallback {
++  public:
++    virtual ~ISensorsEventCallback() {};
++    virtual void postEvents(const std::vector<Event>& events, bool wakeup) = 0;
++};
++
++class Sensor {
++  public:
++    Sensor(int32_t sensorHandle, ISensorsEventCallback* callback);
++    virtual ~Sensor();
++
++    const SensorInfo& getSensorInfo() const;
++    virtual void batch(int32_t samplingPeriodNs);
++    virtual void activate(bool enable);
++    virtual Result flush();
++
++    virtual void setOperationMode(OperationMode mode);
++    bool supportsDataInjection() const;
++    Result injectEvent(const Event& event);
++
++  protected:
++    virtual void run();
++    virtual std::vector<Event> readEvents();
++    static void startThread(Sensor* sensor);
++
++    bool isWakeUpSensor();
++
++    bool mIsEnabled;
++    int64_t mSamplingPeriodNs;
++    int64_t mLastSampleTimeNs;
++    SensorInfo mSensorInfo;
++
++    std::atomic_bool mStopThread;
++    std::condition_variable mWaitCV;
++    std::mutex mRunMutex;
++    std::thread mRunThread;
++
++    ISensorsEventCallback* mCallback;
++
++    OperationMode mMode;
++};
++
++class OneShotSensor : public Sensor {
++  public:
++    OneShotSensor(int32_t sensorHandle, ISensorsEventCallback* callback);
++
++    virtual void batch(int32_t /* samplingPeriodNs */) override {}
++
++    virtual Result flush() override { return Result::BAD_VALUE; }
++};
++
++class UdfpsSensor : public OneShotSensor {
++  public:
++    UdfpsSensor(int32_t sensorHandle, ISensorsEventCallback* callback);
++    virtual ~UdfpsSensor() override;
++
++    virtual void activate(bool enable) override;
++    virtual void setOperationMode(OperationMode mode) override;
++
++  protected:
++    virtual void run() override;
++    virtual std::vector<Event> readEvents();
++
++  private:
++    void interruptPoll();
++
++    struct pollfd mPolls[2];
++    int mWaitPipeFd[2];
++    int mPollFd;
++
++    int mScreenX;
++    int mScreenY;
++};
++
++}  // namespace implementation
++}  // namespace subhal
++}  // namespace V2_1
++}  // namespace sensors
++}  // namespace hardware
++}  // namespace android
+diff --git a/hardware/oneplus/sensors/SensorsSubHal.cpp b/hardware/oneplus/sensors/SensorsSubHal.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..9306b9827f54b975df8b3445c2b023e1c3c9a76a
+--- /dev/null
++++ b/hardware/oneplus/sensors/SensorsSubHal.cpp
+@@ -0,0 +1,162 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "SensorsSubHal.h"
++
++#include <android/hardware/sensors/2.1/types.h>
++#include <log/log.h>
++
++using ::android::hardware::sensors::V2_1::implementation::ISensorsSubHal;
++using ::android::hardware::sensors::V2_1::subhal::implementation::SensorsSubHal;
++
++namespace android {
++namespace hardware {
++namespace sensors {
++namespace V2_1 {
++namespace subhal {
++namespace implementation {
++
++using ::android::hardware::Void;
++using ::android::hardware::sensors::V2_0::implementation::ScopedWakelock;
++
++SensorsSubHal::SensorsSubHal() : mCallback(nullptr), mNextHandle(1) {
++    AddSensor<UdfpsSensor>();
++}
++
++Return<void> SensorsSubHal::getSensorsList_2_1(ISensors::getSensorsList_2_1_cb _hidl_cb) {
++    std::vector<SensorInfo> sensors;
++    for (const auto& sensor : mSensors) {
++        sensors.push_back(sensor.second->getSensorInfo());
++    }
++    _hidl_cb(sensors);
++    return Void();
++}
++
++Return<Result> SensorsSubHal::setOperationMode(OperationMode mode) {
++    for (auto sensor : mSensors) {
++        sensor.second->setOperationMode(mode);
++    }
++    mCurrentOperationMode = mode;
++    return Result::OK;
++}
++
++Return<Result> SensorsSubHal::activate(int32_t sensorHandle, bool enabled) {
++    auto sensor = mSensors.find(sensorHandle);
++    if (sensor != mSensors.end()) {
++        sensor->second->activate(enabled);
++        return Result::OK;
++    }
++    return Result::BAD_VALUE;
++}
++
++Return<Result> SensorsSubHal::batch(int32_t sensorHandle, int64_t samplingPeriodNs,
++                                    int64_t /* maxReportLatencyNs */) {
++    auto sensor = mSensors.find(sensorHandle);
++    if (sensor != mSensors.end()) {
++        sensor->second->batch(samplingPeriodNs);
++        return Result::OK;
++    }
++    return Result::BAD_VALUE;
++}
++
++Return<Result> SensorsSubHal::flush(int32_t sensorHandle) {
++    auto sensor = mSensors.find(sensorHandle);
++    if (sensor != mSensors.end()) {
++        return sensor->second->flush();
++    }
++    return Result::BAD_VALUE;
++}
++
++Return<Result> SensorsSubHal::injectSensorData_2_1(const Event& event) {
++    auto sensor = mSensors.find(event.sensorHandle);
++    if (sensor != mSensors.end()) {
++        return sensor->second->injectEvent(event);
++    }
++
++    return Result::BAD_VALUE;
++}
++
++Return<void> SensorsSubHal::registerDirectChannel(const SharedMemInfo& /* mem */,
++                                                  ISensors::registerDirectChannel_cb _hidl_cb) {
++    _hidl_cb(Result::INVALID_OPERATION, -1 /* channelHandle */);
++    return Return<void>();
++}
++
++Return<Result> SensorsSubHal::unregisterDirectChannel(int32_t /* channelHandle */) {
++    return Result::INVALID_OPERATION;
++}
++
++Return<void> SensorsSubHal::configDirectReport(int32_t /* sensorHandle */,
++                                               int32_t /* channelHandle */, RateLevel /* rate */,
++                                               ISensors::configDirectReport_cb _hidl_cb) {
++    _hidl_cb(Result::INVALID_OPERATION, 0 /* reportToken */);
++    return Return<void>();
++}
++
++Return<void> SensorsSubHal::debug(const hidl_handle& fd, const hidl_vec<hidl_string>& args) {
++    if (fd.getNativeHandle() == nullptr || fd->numFds < 1) {
++        ALOGE("%s: missing fd for writing", __FUNCTION__);
++        return Void();
++    }
++
++    FILE* out = fdopen(dup(fd->data[0]), "w");
++
++    if (args.size() != 0) {
++        fprintf(out,
++                "Note: sub-HAL %s currently does not support args. Input arguments are "
++                "ignored.\n",
++                getName().c_str());
++    }
++
++    std::ostringstream stream;
++    stream << "Available sensors:" << std::endl;
++    for (auto sensor : mSensors) {
++        SensorInfo info = sensor.second->getSensorInfo();
++        stream << "Name: " << info.name << std::endl;
++        stream << "Min delay: " << info.minDelay << std::endl;
++        stream << "Flags: " << info.flags << std::endl;
++    }
++    stream << std::endl;
++
++    fprintf(out, "%s", stream.str().c_str());
++
++    fclose(out);
++    return Return<void>();
++}
++
++Return<Result> SensorsSubHal::initialize(const sp<IHalProxyCallback>& halProxyCallback) {
++    mCallback = halProxyCallback;
++    setOperationMode(OperationMode::NORMAL);
++    return Result::OK;
++}
++
++void SensorsSubHal::postEvents(const std::vector<Event>& events, bool wakeup) {
++    ScopedWakelock wakelock = mCallback->createScopedWakelock(wakeup);
++    mCallback->postEvents(events, std::move(wakelock));
++}
++
++}  // namespace implementation
++}  // namespace subhal
++}  // namespace V2_1
++}  // namespace sensors
++}  // namespace hardware
++}  // namespace android
++
++ISensorsSubHal* sensorsHalGetSubHal_2_1(uint32_t* version) {
++    static SensorsSubHal subHal;
++    *version = SUB_HAL_2_1_VERSION;
++    return &subHal;
++}
+diff --git a/hardware/oneplus/sensors/SensorsSubHal.h b/hardware/oneplus/sensors/SensorsSubHal.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ac9ac2ca3971ae4a99a77201e1a471fee69c46a
+--- /dev/null
++++ b/hardware/oneplus/sensors/SensorsSubHal.h
+@@ -0,0 +1,95 @@
++/*
++ * Copyright (C) 2019 The Android Open Source Project
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include <vector>
++
++#include "Sensor.h"
++#include "V2_1/SubHal.h"
++
++namespace android {
++namespace hardware {
++namespace sensors {
++namespace V2_1 {
++namespace subhal {
++namespace implementation {
++
++using ::android::hardware::sensors::V1_0::OperationMode;
++using ::android::hardware::sensors::V1_0::RateLevel;
++using ::android::hardware::sensors::V1_0::Result;
++using ::android::hardware::sensors::V1_0::SharedMemInfo;
++using ::android::hardware::sensors::V2_1::Event;
++using ::android::hardware::sensors::V2_1::implementation::IHalProxyCallback;
++using ::android::hardware::sensors::V2_1::implementation::ISensorsSubHal;
++
++class SensorsSubHal : public ISensorsSubHal, public ISensorsEventCallback {
++  public:
++    SensorsSubHal();
++
++    Return<void> getSensorsList_2_1(ISensors::getSensorsList_2_1_cb _hidl_cb);
++    Return<Result> injectSensorData_2_1(const Event& event);
++    Return<Result> initialize(const sp<IHalProxyCallback>& halProxyCallback);
++
++    virtual Return<Result> setOperationMode(OperationMode mode);
++
++    OperationMode getOperationMode() const { return mCurrentOperationMode; }
++
++    Return<Result> activate(int32_t sensorHandle, bool enabled);
++
++    Return<Result> batch(int32_t sensorHandle, int64_t samplingPeriodNs,
++                         int64_t maxReportLatencyNs);
++
++    Return<Result> flush(int32_t sensorHandle);
++
++    Return<void> registerDirectChannel(const SharedMemInfo& mem,
++                                       ISensors::registerDirectChannel_cb _hidl_cb);
++
++    Return<Result> unregisterDirectChannel(int32_t channelHandle);
++
++    Return<void> configDirectReport(int32_t sensorHandle, int32_t channelHandle, RateLevel rate,
++                                    ISensors::configDirectReport_cb _hidl_cb);
++
++    Return<void> debug(const hidl_handle& fd, const hidl_vec<hidl_string>& args);
++
++    const std::string getName() { return "FakeSubHal"; }
++
++    void postEvents(const std::vector<Event>& events, bool wakeup) override;
++
++  protected:
++    template <class SensorType>
++    void AddSensor() {
++        std::shared_ptr<SensorType> sensor =
++                std::make_shared<SensorType>(mNextHandle++ /* sensorHandle */, this /* callback */);
++        mSensors[sensor->getSensorInfo().sensorHandle] = sensor;
++    }
++
++    std::map<int32_t, std::shared_ptr<Sensor>> mSensors;
++
++    sp<IHalProxyCallback> mCallback;
++
++  private:
++    OperationMode mCurrentOperationMode = OperationMode::NORMAL;
++
++    int32_t mNextHandle;
++};
++
++}  // namespace implementation
++}  // namespace subhal
++}  // namespace V2_1
++}  // namespace sensors
++}  // namespace hardware
++}  // namespace android
+diff --git a/vendor/oneplus/sdm845-common/proprietary/vendor/etc/sensors/hals.conf b/vendor/oneplus/sdm845-common/proprietary/vendor/etc/sensors/hals.conf
+index 5f3a14beb19dc251749be637c198bd25e4f1de03..a2577f5b27bd6f631b6dec9013f517092ae85a58 100644
+--- a/vendor/oneplus/sdm845-common/proprietary/vendor/etc/sensors/hals.conf
++++ b/vendor/oneplus/sdm845-common/proprietary/vendor/etc/sensors/hals.conf
+@@ -1 +1,2 @@
+ sensors.ssc.so
++sensors.oneplus.so

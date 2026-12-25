@@ -2,3 +2,4 @@
 514aa3c9b26bbcab93c2ef314bb638c28dac8bc6f701cad4afe1e72088cb1b2e  fajita.xml
 04d44bb339e4d54e3e93c4d35b4a49386e0dd410f553a59c1ce3d89b4ae9b7f2  patches/27-fajita-3584.patch
 4851aaa785c1f40165199e15d3f5c1fe77802f6f828493aeb7865ea06bf5a23d  patches/28-fajita-network.patch
+93d9eafb62d16c7aafbeff103fac16f8ed73d1b838074f2b8114c3c879f92ad3  PixelOS4Fajita-default-network.patch
