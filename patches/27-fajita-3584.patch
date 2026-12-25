@@ -1,0 +1,17 @@
+--- a/device/oneplus/fajita/BoardConfig.mk
++++ b/device/oneplus/fajita/BoardConfig.mk
+@@ -28,8 +28,13 @@
+ # inherit from the proprietary version
+ include vendor/oneplus/fajita/BoardConfigVendor.mk
+ 
+-# Static A/B. Keep the original partition size and AVB settings.
++# Static A/B. Keep the original AVB settings.
+ BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
+ BOARD_SYSTEMIMAGE_EROFS_COMPRESSOR := lz4hc,9
+ BOARD_SYSTEMIMAGE_EROFS_PCLUSTER_SIZE := 16384
+ BOARD_SYSTEMIMAGE_EROFS_BLOCKSIZE := 4096
++
++# Verified on the OnePlus 6T A6013 with 3584 MiB per system slot.
++# Incompatible with the stock layout. These overrides do not resize partitions.
++BOARD_SYSTEMIMAGE_PARTITION_SIZE := 3758096384
++BOARD_USERDATAIMAGE_PARTITION_SIZE := 116594028544

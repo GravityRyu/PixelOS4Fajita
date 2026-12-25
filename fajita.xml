@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<manifest>
+  <project path="device/oneplus/fajita" name="LineageOS/android_device_oneplus_fajita" remote="github" revision="de6df69576e5ba3d8fbbade35eeed864de6883f6" upstream="refs/heads/lineage-24.0" />
+  <project path="device/oneplus/sdm845-common" name="LineageOS/android_device_oneplus_sdm845-common" remote="github" revision="07a63c51458fd379baeefb6cb09d09c4a4e8cb46" upstream="refs/heads/lineage-24.0" />
+  <project path="hardware/oneplus" name="LineageOS/android_hardware_oneplus" remote="github" revision="37f806c3edbe5e5ff099958b30cab6a3c33db35d" upstream="refs/heads/lineage-24.0" />
+  <project path="kernel/oneplus/sdm845" name="EdwinMoq/android_kernel_oneplus_sdm845" remote="github" revision="15d3917ca5724bd53f9feb3fdc6bfb2381eeda98" upstream="refs/heads/lineage-24.2" />
+  <project path="vendor/oneplus/fajita" name="TheMuppets/proprietary_vendor_oneplus_fajita" remote="github" revision="91bb0ea54fb0870c0b3ec2bc1c584ee456206cdf" upstream="refs/heads/lineage-24.0" />
+  <project path="vendor/oneplus/sdm845-common" name="EdwinMoq/proprietary_vendor_oneplus_sdm845-common" remote="github" revision="4ede47e31f04c00308e0695b33c28e59a91fced1" upstream="refs/heads/lineage-24.2" />
+</manifest>

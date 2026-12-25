@@ -1,0 +1,103 @@
+diff --git a/device/oneplus/fajita/device.mk b/device/oneplus/fajita/device.mk
+index 7f823d5..a541213 100644
+--- a/device/oneplus/fajita/device.mk
++++ b/device/oneplus/fajita/device.mk
+@@ -54,6 +54,11 @@ PRODUCT_PACKAGES += \
+ 
+ $(call soong_config_set,surfaceflinger,udfps_lib,//hardware/oneplus:libudfps_extension.oneplus)
+ 
++# Network defaults
++PRODUCT_PACKAGES += \
++    FajitaFrameworkNetworkOverlay \
++    FajitaNetworkStackOverlay
++
+ # Soong namespaces
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/Android.bp b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/Android.bp
+new file mode 100644
+index 0000000..22a3b0d
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/Android.bp
+@@ -0,0 +1,4 @@
++runtime_resource_overlay {
++    name: "FajitaFrameworkNetworkOverlay",
++    product_specific: true,
++}
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/AndroidManifest.xml b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/AndroidManifest.xml
+new file mode 100644
+index 0000000..1f005c2
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/AndroidManifest.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="android.overlay.fajita.network">
++    <overlay
++        android:isStatic="true"
++        android:priority="999"
++        android:targetPackage="android" />
++</manifest>
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values-mcc460/config.xml b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values-mcc460/config.xml
+new file mode 100644
+index 0000000..6e972a5
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values-mcc460/config.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string-array name="config_ntpServers" translatable="false">
++        <item>ntp://ntp.ntsc.ac.cn</item>
++    </string-array>
++</resources>
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values/config.xml b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values/config.xml
+new file mode 100644
+index 0000000..6e972a5
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaFrameworkNetworkOverlay/res/values/config.xml
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string-array name="config_ntpServers" translatable="false">
++        <item>ntp://ntp.ntsc.ac.cn</item>
++    </string-array>
++</resources>
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/Android.bp b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/Android.bp
+new file mode 100644
+index 0000000..5132426
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/Android.bp
+@@ -0,0 +1,4 @@
++runtime_resource_overlay {
++    name: "FajitaNetworkStackOverlay",
++    product_specific: true,
++}
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/AndroidManifest.xml b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/AndroidManifest.xml
+new file mode 100644
+index 0000000..b9b2b35
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/AndroidManifest.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    package="com.android.networkstack.overlay.fajita">
++    <overlay
++        android:isStatic="true"
++        android:priority="999"
++        android:targetPackage="com.android.networkstack"
++        android:targetName="NetworkStackConfig" />
++</manifest>
+diff --git a/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/res/values/config.xml b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/res/values/config.xml
+new file mode 100644
+index 0000000..34b51bf
+--- /dev/null
++++ b/device/oneplus/fajita/rro_overlays/FajitaNetworkStackOverlay/res/values/config.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="config_captive_portal_http_url" translatable="false">http://connectivitycheck.platform.hicloud.com/generate_204</string>
++    <string name="config_captive_portal_https_url" translatable="false">https://connectivitycheck.platform.hicloud.com/generate_204</string>
++    <string-array name="config_captive_portal_fallback_urls" translatable="false">
++        <item>http://connectivitycheck.platform.hicloud.com/generate_204</item>
++    </string-array>
++</resources>
